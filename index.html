@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SurgyGuardia</title>
+<meta name="description" content="Pacientes de Cirugía General en la emergencia, por guardia">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#EEF1F7" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#0B0F1A" media="(prefers-color-scheme:dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="SurgyGuardia">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="splash"><img src="icon-192.png" alt=""><b>SurgyGuardia</b><span>Cirugía General en la emergencia</span><i class="bat"></i><em>Diseñado por Dr. Edgardo Caripas</em></div>
+<div id="app"></div>
+<div id="sheet-root"></div>
+<div id="viewer"></div>
+<div id="dlg-root"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<input type="file" id="cam" accept="image/*" capture="environment" hidden>
+<input type="file" id="gal" accept="image/*" multiple hidden>
+<script src="config.js"></script>
+<script src="datos.js"></script>
+<script src="nucleo.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

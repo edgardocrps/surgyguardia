@@ -1,0 +1,56 @@
+/* SurgyGuardia · catálogos: áreas de la emergencia, laboratorios, imágenes, valoraciones */
+const AREAS = [
+  { id:'tratamiento',n:'SALA DE TRATAMIENTO',       c:'TRATAMIENTO',     camas:8,  w:3 },
+  { id:'shock',      n:'SALA DE SHOCK',             c:'SHOCK',           camas:6,  w:3 },
+  { id:'obsh',       n:'OBSERVACIÓN DE HOMBRES',    c:'OBS. HOMBRES',    camas:25, w:3 },
+  { id:'obsm',       n:'OBSERVACIÓN DE MUJERES',    c:'OBS. MUJERES',    camas:25, w:3 },
+  { id:'aislamiento',n:'AISLAMIENTO',               c:'AISLAMIENTO',     camas:8,  w:3 },
+  { id:'obsq',       n:'OBSERVACIÓN QUIRÚRGICA',    c:'OBS. QUIRÚRGICA', camas:12, w:3 },
+  { id:'pab1',       n:'PABELLÓN 1',                c:'PABELLÓN 1',      camas:0,  w:2 },
+  { id:'pab2',       n:'PABELLÓN 2',                c:'PABELLÓN 2',      camas:0,  w:2 },
+  { id:'triaje',     n:'TRIAJE',                    c:'TRIAJE',          camas:0,  w:2 },
+];
+const areaDe = id => AREAS.find(a => a.id === id) || { id, n:id || 'SIN ÁREA', c:id || 'SIN ÁREA', camas:0, w:2 };
+
+const PRIORIDADES = { critico:'CRÍTICO', vigilar:'VIGILAR', estable:'ESTABLE' };
+const ORDEN_PRI = { critico:0, vigilar:1, estable:2 };
+
+const DIAGNOSTICOS = ['APENDICITIS AGUDA','CÓLICO BILIAR','COLECISTITIS AGUDA','OBSTRUCCIÓN INTESTINAL','HERNIA COMPLICADA','DOLOR ABDOMINAL EN ESTUDIO',
+  'PANCREATITIS AGUDA','TRAUMA ABDOMINAL CERRADO','TRAUMA DE TÓRAX','HERIDA POR ARMA BLANCA','HERIDA POR ARMA DE FUEGO','ABSCESO','PIE DIABÉTICO','HEMORRAGIA DIGESTIVA','PERFORACIÓN DE VÍSCERA HUECA'];
+
+/* Campos para anotar los valores de cada laboratorio: [clave, unidad] */
+const CAMPOS_LAB = [
+  [/^HEMATOLOG/, [['LEU','x10³'],['NEU','%'],['LIN','%'],['HB','g/dL'],['HTO','%'],['PLT','x10³']]],
+  [/^GLICEMIA/, [['GLI','mg/dL']]],
+  [/^UREA/, [['UREA','mg/dL']]],
+  [/^CREATININA/, [['CREA','mg/dL']]],
+  [/^PT/, [['PT','seg'],['PTT','seg'],['INR','']]],
+  [/^ELECTROL/, [['NA','mEq/L'],['K','mEq/L'],['CL','mEq/L']]],
+  [/^BILIRR/, [['BT','mg/dL'],['BD','mg/dL'],['BI','mg/dL']]],
+  [/^TRANSAM/, [['TGO','U/L'],['TGP','U/L']]],
+  [/^AMILASA/, [['AMI','U/L'],['LIP','U/L']]],
+  [/^PCR/, [['PCR','mg/L']]],
+  [/^GASES/, [['PH',''],['PCO2','mmHg'],['PO2','mmHg'],['HCO3','mEq/L'],['LAC','mmol/L']]],
+];
+const camposDe = d => (CAMPOS_LAB.find(([re]) => re.test(d)) || [0, []])[1];
+
+const LABS = ['HEMATOLOGÍA COMPLETA','GLICEMIA','UREA','CREATININA','PT / PTT','EXAMEN DE ORINA','ELECTROLITOS','BILIRRUBINAS','TRANSAMINASAS','AMILASA / LIPASA','PCR','GASES ARTERIALES','TIPIAJE','HIV / VDRL','PRUEBA DE EMBARAZO'];
+const IMGS = ['RX DE TÓRAX','RX DE ABDOMEN','RX DE PELVIS','RX DE COLUMNA CERVICAL','RX DE CRÁNEO','RX DE EXTREMIDADES','ECO ABDOMINAL','ECO FAST','TAC DE CRÁNEO','TAC DE TÓRAX','TAC DE ABDOMEN'];
+const VALS = ['TRAUMATOLOGÍA','NEUROCIRUGÍA','UROLOGÍA','MEDICINA INTERNA','GINECOLOGÍA','CARDIOLOGÍA','ANESTESIOLOGÍA'].map(x => 'VALORACIÓN POR ' + x);
+
+/* Lo que se le pide a todo politraumatizado al llegar (se puede quitar o agregar en el momento) */
+const HC1 = 'HEMATOLOGÍA Nº 1', HC2 = 'HEMATOLOGÍA Nº 2 (CONTROL)';
+const TRAUMA = [['lab', HC1], ['lab', HC2], ['img', 'RX DE TÓRAX'], ['img', 'RX DE PELVIS'], ['img', 'RX DE COLUMNA CERVICAL']];
+
+const TIPOS = { lab:'LABORATORIOS', img:'IMÁGENES', val:'VALORACIONES', otro:'OTROS PENDIENTES' };
+const TURNO = 'PENDIENTE TURNO QUIRÚRGICO';
+const PLANES = ['VIGILANCIA MÉDICA','INGRESO','LABORATORIOS', TURNO, 'HIDRATACIÓN','ANTIBIOTICOTERAPIA','REVALORAR'];
+const CIRUGIAS = ['APENDICECTOMÍA','COLECISTECTOMÍA','LAPAROTOMÍA EXPLORADORA','HERNIORRAFIA','TORACOTOMÍA MÍNIMA','DRENAJE DE ABSCESO','LIMPIEZA QUIRÚRGICA'];
+/* Apartados de la guardia: [estado, título, texto al cambiarlo] */
+const APARTADOS = [['activo','SE MANTIENEN','SE MANTIENE'],['operado','OPERADOS','YA SE OPERÓ'],['contraopinion','CONTRA OPINIÓN MÉDICA','FIRMÓ CONTRA OPINIÓN MÉDICA'],['alta','ALTA MÉDICA','ALTA MÉDICA'],['otro','TRASLADADOS Y OTROS','']];
+const DESTINOS = ['SUBIÓ A PISO','UCI','REFERIDO A OTRO CENTRO','FALLECIDO'];
+const ANIOS = ['R1','R2','R3','R4','ADJUNTO'];
+
+/* Cada sala tiene su color y su ícono, como la señalización del hospital: el color acompaña al paciente en toda la app */
+const SENAL = { tratamiento:['#2456E6','jeringa'], shock:['#CC1F68','pulso'], obsh:['#0B7285','mars'], obsm:['#7C3AC9','venus'], aislamiento:['#8A5420','escudo'], obsq:['#3A4592','tijera'], pab1:['#46536B','sirena'], pab2:['#46536B','ambulancia'], triaje:['#5E6677','esteto'] };
+AREAS.forEach(a => { [a.col, a.ic] = SENAL[a.id]; });
