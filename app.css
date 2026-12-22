@@ -263,4 +263,4 @@ body.busy::after{content:"";position:fixed;top:0;left:0;right:0;height:4px;z-ind
 #splash img{width:104px;border-radius:26px}#splash b{font-size:32px;font-weight:800;letter-spacing:-.025em;margin-top:18px}#splash span{font-size:14px;margin-top:6px;color:#C3CDE2}
 #splash .bat{width:192px;margin-top:24px}#splash em{position:absolute;bottom:calc(30px + env(safe-area-inset-bottom));font-style:normal;font-size:14px}#splash.hide{opacity:0;pointer-events:none}
 /* de noche lo elegido va en claro, para que se note */
-@media (prefers-color-scheme:dark){.chip.on:not(.critico):not(.vigilar):not(.estable):not(.pendiente):not(.listo),.tabs .on{background:var(--tinta);color:#141B2D}}
+@media (prefers-color-scheme:dark){.chip.on:not(.critico):not(.vigilar):not(.estable):not(.pendiente):not(.listo),.tabs .on,.pest .on{background:var(--tinta);color:#141B2D}}

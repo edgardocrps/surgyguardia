@@ -167,7 +167,8 @@ const DB = {
 
   async enviar(op){
     const J = { 'Content-Type':'application/json' };
-    if (op.op === 'insert') return SB.req(`/rest/v1/${op.t}?on_conflict=id`, { method:'POST', headers:{ ...J, Prefer:'resolution=ignore-duplicates,return=minimal' }, body:JSON.stringify(op.rows) });
+    // "columns" + "missing=default": el servidor rechaza un lote cuyas filas no traigan los mismos campos
+    if (op.op === 'insert') return SB.req(`/rest/v1/${op.t}?on_conflict=id&columns=${[...new Set(op.rows.flatMap(Object.keys))]}`, { method:'POST', headers:{ ...J, Prefer:'resolution=ignore-duplicates,return=minimal,missing=default' }, body:JSON.stringify(op.rows) });
     if (op.op === 'update') return SB.req(`/rest/v1/${op.t}?id=eq.${op.id}`, { method:'PATCH', headers:{ ...J, Prefer:'return=minimal' }, body:JSON.stringify(op.patch) });
     if (op.op === 'delete') return SB.req(`/rest/v1/${op.t}?id=eq.${op.id}`, { method:'DELETE' });
     if (op.op === 'rmfiles') return SB.req('/storage/v1/object/fotos', { method:'DELETE', headers:J, body:JSON.stringify({ prefixes:op.rutas }) });

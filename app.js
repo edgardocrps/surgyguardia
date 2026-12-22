@@ -452,7 +452,7 @@ function hojaCompartir(pid, ids){
 }
 function hojaSh(p, l){
   const s = S.sh, n = s.sel.size;
-  hoja(`<h3>Compartir fotos</h3><p class="chico gris" style="margin:6px 0 12px">${esc(p.nombre)}. Toca una foto para quitarla o ponerla.</p>${gridFotos(p, l, 'shSel', s.sel)}<button class="btn am" data-a="shEnviar" ${n && s.files ? '' : 'disabled'}>${ic('compartir')}${!n ? 'Elige al menos una' : s.files ? `Enviar ${pl(n, 'Foto')}` : 'Preparando…'}</button>`);
+  hoja(`<h3>Compartir fotos</h3><p class="chico gris" style="margin:6px 0 12px">${esc(p.nombre)}. Toca una foto para quitarla o ponerla.</p>${gridFotos(p, l, 'shSel', s.sel)}<button class="btn am" data-a="shEnviar" ${n && s.files ? '' : 'disabled'}>${ic('compartir')}${!n ? 'Elige al menos una' : s.files ? `Enviar ${pl(n, 'foto')}` : 'Preparando…'}</button>`);
 }
 /* Se preparan antes de tocar "enviar": el iPhone sólo abre su menú de compartir justo al tocar */
 async function prepararSh(){
