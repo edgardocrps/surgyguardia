@@ -33,7 +33,17 @@ const R = {
     const x = o.flatMap(a => l.filter(p => p.anio === a).sort((p, q) => p.nombre < q.nombre ? -1 : 1).map(p => `${a === 'ADJUNTO' ? 'Adjunto' : a}: ${persona(p.nombre)}`));
     return (x.some(y => /^Adj/.test(y)) ? [] : ['Adjunto: ']).concat(x).join('\n');
   },
-  prefs(){ return { ent:null, rec:'Adjunto: \nR4: \nR3: \nR2: \nR1: ', vacias:true, altas:false, hora:false, ...LS.get('sg_rep:' + S.grupo, {}) }; },
+  /* Los grupos van en la carpeta de la guardia: los ve y los corrige todo el equipo.
+     El de guardia, si no se ha escrito, sale de la guardia anterior; el que recibe cambia cada día y empieza vacío */
+  CAMPO:{ ent:'grupo_guardia', rec:'grupo_recibe' }, VACIO:'Adjunto: \nR4: \nR3: \nR2: \nR1: ', espera:{},
+  grupos(){
+    const g = G(), b = R.espera, de = k => b[k] && b[k].g === g.id ? b[k].v : g[R.CAMPO[k]];
+    const ant = DB.m.guardias.filter(x => x.grupo_id === g.grupo_id && x.fecha < g.fecha && x.grupo_guardia).sort((x, y) => x.fecha < y.fecha ? 1 : -1)[0];
+    return { ent:de('ent') || (ant ? ant.grupo_guardia : LS.get('sg_rep:' + S.grupo, {}).ent) || R.equipoMio(), rec:de('rec') || R.VACIO };
+  },
+  escribir(k, v){ const b = R.espera[k]; if (b && b.g !== S.guardia) R.soltar(k); clearTimeout((R.espera[k] || {}).t); R.espera[k] = { g:S.guardia, v, t:setTimeout(() => R.soltar(k), 1500) }; },
+  soltar(k){ const b = R.espera[k]; if (!b) return; clearTimeout(b.t); delete R.espera[k]; const g = DB.get('guardias', b.g), c = R.CAMPO[k], v = b.v.trim() || null; if (g && (g[c] || null) !== v) DB.update('guardias', g.id, { [c]:v }); },
+  prefs(){ return { vacias:true, altas:false, hora:false, ...LS.get('sg_rep:' + S.grupo, {}) }; },
   guardar(x){ LS.set('sg_rep:' + S.grupo, { ...LS.get('sg_rep:' + S.grupo, {}), ...x }); },
   diag(p){
     let l = dxLineas(p);
@@ -56,14 +66,14 @@ const R = {
     return [`*${n}. ${R.quien(p)}*`, 'Diagnóstico:', ...(d.length ? d : ['1. ']), pn && `Plan: ${pn}`, ...notasRep(p).map(x => `*Nota:* ${oracion(x.replace(/\*/g, ''), false)}`)].filter(Boolean).join('\n');
   },
   texto(){
-    const o = R.prefs(), dos = R.tipo() === 'entrega', ps = pacs().slice().sort(orden), en = ps.filter(enCama), ap = k => ps.filter(p => apDe(p) === k), limpia = t => String(t || '').split('\n').map(x => x.trim()).filter(x => x && !/:$/.test(x)).join('\n');
+    const o = { ...R.prefs(), ...R.grupos() }, dos = R.tipo() === 'entrega', ps = pacs().slice().sort(orden), en = ps.filter(enCama), ap = k => ps.filter(p => apDe(p) === k), limpia = t => String(t || '').split('\n').map(x => x.trim()).filter(x => x && !/:$/.test(x)).join('\n');
     const sec = (t, l, plan) => l.length || o.vacias ? `*${t}:*${l.length ? '\n\n' + l.map((p, i) => R.pac(p, i + 1, plan)).join('\n\n') : ''}` : '';
     let n = 0; const salas = R.ORDEN.map(areaDe).map(z => { const l = en.filter(p => p.area === z.id && p.estado === 'activo'); return l.length || (o.vacias && z.id !== 'triaje') ? `*${z.n.replace('OBSERVACIÓN DE ', 'OBSERVACIÓN ')}:*${l.length ? '\n\n' + l.map(p => R.pac(p, ++n, true)).join('\n\n') : ''}` : ''; });
     const corta = (t, k) => { const l = especiales(k); return l.length || o.vacias ? `*${t}:*${l.length ? '\n' + l.map((p, i) => `${i + 1}. ${R.quien(p)}${p.cama ? ` (${oracion(p.cama)})` : ''}`).join('\n') : ''}` : ''; };
     const ahora = new Date();
     return ['*HOSPITAL UNIVERSITARIO DR. ALFREDO VAN GRIEKEN*\n' + `*FECHA:* ${fmtF(isoLocal(ahora))}${o.hora ? `\n*HORA:* ${fmtHora(ahora)}` : ''}`,
       `*REPORTE REALIZADO POR:*\n${S.me.nombre}${R.ANIO[S.me.anio] ? '\n' + R.ANIO[S.me.anio] : ''}`,
-      `*GRUPO DE GUARDIA${dos ? ' ENTREGA' : ''}*\n${limpia(o.ent == null ? R.equipoMio() : o.ent)}`.trim(), dos && `*GRUPO DE GUARDIA RECIBE*\n${limpia(o.rec)}`.trim(),
+      `*GRUPO DE GUARDIA${dos ? ' ENTREGA' : ''}*\n${limpia(o.ent)}`.trim(), dos && `*GRUPO DE GUARDIA RECIBE*\n${limpia(o.rec)}`.trim(),
       `*TOTAL DE PACIENTES:* ${en.length}\n*TOTAL DE MUJERES:* ${en.filter(p => p.sexo === 'F').length}\n*TOTAL DE HOMBRES:* ${en.filter(p => p.sexo === 'M').length}`,
       sec('CONTRA OPINIÓN', ap('contraopinion')), sec('FUGADOS', ap('fugado')), sec('FALLECIDOS', ap('fallecido')), o.altas && sec('ALTA MÉDICA', ap('alta')),
       o.altas && ap('otro').length && `*TRASLADADOS:*\n\n${ap('otro').map((p, i) => `${R.pac(p, i + 1)}\nDestino: ${oracion(p.destino || '')}`).join('\n\n')}`,
@@ -78,13 +88,13 @@ const R = {
   },
 };
 function vReporte(){
-  const o = R.prefs(), f = R.faltan(), r = S.rep || (S.rep = {}), t = r.editado ? r.txt : (r.txt = R.texto()), sw = (k, n) => `<button class="chip ${o[k] ? 'on' : ''}" data-a="repOp" data-k="${k}" aria-pressed="${!!o[k]}">${n}</button>`;
-  const ent = o.ent == null ? R.equipoMio() : o.ent, tipo = R.tipo(), dos = tipo === 'entrega', sinRec = dos && !/:\s*\S/.test(o.rec);
+  const o = { ...R.prefs(), ...R.grupos() }, f = R.faltan(), r = S.rep || (S.rep = {}), t = r.editado ? r.txt : (r.txt = R.texto()), sw = (k, n) => `<button class="chip ${o[k] ? 'on' : ''}" data-a="repOp" data-k="${k}" aria-pressed="${!!o[k]}">${n}</button>`;
+  const tipo = R.tipo(), dos = tipo === 'entrega', sinRec = dos && !/:\s*\S/.test(o.rec);
   return `<div class="seg rt" role="group" aria-label="Tipo de reporte">${Object.entries(R.TIPOS).map(([k, n]) => `<button class="${tipo === k ? 'on' : ''}" data-a="repTipo" data-k="${k}" aria-pressed="${tipo === k}">${n}</button>`).join('')}</div>
     ${f.length ? `<section class="panel p"><h2>${ic('alerta')}<span>Falta para el reporte</span></h2>${f.map(([p, l]) => `<button class="fila" data-a="paciente" data-id="${p.id}"><span>${esc(p.nombre)}<small style="display:block;font-weight:400">${esc(cap(lista(l)))}</small></span>${ic('der')}</button>`).join('')}</section>` : ''}
     <details class="panel p eq" ${r.eq || sinRec ? 'open' : ''}><summary>${ic('gente')}<span>${dos ? 'Grupos de guardia' : 'Grupo de guardia'}</span></summary>
-      <label class="f" for="rp-e">${dos ? 'Entrega' : 'De guardia'}</label><textarea class="i rep" id="rp-e" data-rep="ent" rows="6">${esc(ent)}</textarea>${o.ent != null ? '<button class="mini" data-a="repMio">Llenar con mi grupo</button>' : ''}
-      ${dos ? `<label class="f" for="rp-r">Recibe</label><textarea class="i rep" id="rp-r" data-rep="rec" rows="7">${esc(o.rec)}</textarea>` : ''}<p class="chico gris" style="margin-top:8px">Quedan guardados en este teléfono para el próximo reporte.</p></details>
+      <label class="f" for="rp-e">${dos ? 'Entrega' : 'De guardia'}</label><textarea class="i rep" id="rp-e" data-rep="ent" rows="6">${esc(o.ent)}</textarea>${o.ent !== R.equipoMio() ? '<button class="mini" data-a="repMio">Llenar con mi grupo</button>' : ''}
+      ${dos ? `<label class="f" for="rp-r">Recibe</label><textarea class="i rep" id="rp-r" data-rep="rec" rows="7">${esc(o.rec)}</textarea>` : ''}<p class="chico gris" style="margin-top:8px">Los ve y los puede corregir todo tu equipo.</p></details>
     <button class="btn am" data-a="repEnviar">${ic('compartir')}Enviar reporte</button><div class="dos" style="margin-top:12px"><button class="btn sua" data-a="repCopiar">${ic('copiar')}Copiar</button><button class="btn sua" data-a="repArmar">Armar otra vez</button></div>
     <h2 class="h">Texto del reporte</h2><div class="chips normal">${sw('vacias', 'Áreas vacías')}${sw('altas', 'Altas y traslados')}${sw('hora', 'Hora')}</div>
     ${r.ed ? `<textarea class="i rep txt" id="rp-t" data-rep="txt" aria-label="Texto del reporte">${esc(t)}</textarea>` : `<div class="papel" id="rp-v">${R.vista(t)}</div>`}

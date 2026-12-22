@@ -586,7 +586,7 @@ const A = {
   esp:e => ir('esp', { k:e.dataset.k }), nuevoEsp:e => { S.f = nuevoForm(e.dataset.k); ir('form'); },
   hojaCam:() => pedirFotos('form', null, true), hojaGal:() => pedirFotos('form', null, false), hojaQuitar:e => { const [h] = S.f.hojas.splice(+e.dataset.n, 1); URL.revokeObjectURL(h.url); repForm(); },
   /* reporte */
-  reporte:() => { S.rep = {}; ir('reporte'); }, repOp:e => { const k = e.dataset.k; R.guardar({ [k]:!R.prefs()[k] }); S.rep = { eq:S.rep.eq, tipo:S.rep.tipo }; repForm(); }, repTipo:e => { S.rep = { eq:S.rep.eq, tipo:e.dataset.k }; repForm(); }, repMio:() => { R.guardar({ ent:null }); S.rep = { eq:true, tipo:S.rep.tipo }; repForm(); }, repArmar:() => { S.rep = { tipo:S.rep.tipo }; repForm(); toast('Reporte al día'); },
+  reporte:() => { S.rep = {}; ir('reporte'); }, repOp:e => { const k = e.dataset.k; R.guardar({ [k]:!R.prefs()[k] }); S.rep = { eq:S.rep.eq, tipo:S.rep.tipo }; repForm(); }, repTipo:e => { S.rep = { eq:S.rep.eq, tipo:e.dataset.k }; repForm(); }, repMio:() => { R.escribir('ent', R.equipoMio()); R.soltar('ent'); S.rep = { eq:true, tipo:S.rep.tipo }; repForm(); }, repArmar:() => { S.rep = { tipo:S.rep.tipo }; repForm(); toast('Reporte al día'); },
   repEd:() => { S.rep.ed = !S.rep.ed; repForm(); }, repEnviar:() => compartirTexto(S.rep.txt), repCopiar:() => copiar(S.rep.txt, 'Reporte copiado'),
   pestP:e => { vista().t = e.dataset.k; const y = scrollY; pintar(); scrollTo(0, y); },
   editar:() => { const p = P(); S.f = { ...nuevoForm(), ...Object.fromEntries(Object.entries(p).map(([k, v]) => [k, v == null ? '' : v])), ingreso:paraInput(p.ingreso) }; ir('form', { id:p.id }); },
@@ -645,12 +645,13 @@ document.addEventListener('input', e => {
   const t = e.target, d = t.dataset;
   if (d.f){ S.f[d.f] = t.value; S.f.toco = true; if (d.f === 'diagnostico' && $('#chips-img')) $('#chips-img').innerHTML = chipsImg(S.f.est, t.value, S.f.trauma); }
   if (d.k && 'val' in d){ const v = t.value.trim(); if (S.ed && !d.val) S.ed.valores[d.k] = v; else { const x = (vista().v === 'form' ? S.f : S.ag).est[d.val]; x.valores = { ...(x.valores || {}), [d.k]:v }; } }
-  if (d.rep){ if (d.rep === 'txt'){ S.rep.txt = t.value; S.rep.editado = true; } else { R.guardar({ [d.rep]:t.value }); S.rep.eq = true; if (!S.rep.editado){ S.rep.txt = R.texto(); if ($('#rp-t')) $('#rp-t').value = S.rep.txt; else $('#rp-v').innerHTML = R.vista(S.rep.txt); } } }
+  if (d.rep){ if (d.rep === 'txt'){ S.rep.txt = t.value; S.rep.editado = true; } else { R.escribir(d.rep, t.value); S.rep.eq = true; if (!S.rep.editado){ S.rep.txt = R.texto(); if ($('#rp-t')) $('#rp-t').value = S.rep.txt; else $('#rp-v').innerHTML = R.vista(S.rep.txt); } } }
   if ('res' in d) (vista().v === 'form' ? S.f : S.ag).est[d.res].resultado = U(t.value);
   if ('upo' in d) S.up.items[d.upo].estudio = t.value;
 });
 document.addEventListener('change', e => {
   const t = e.target;
+  if (R.CAMPO[t.dataset.rep]) R.soltar(t.dataset.rep);
   if (t.id === 'cam' || t.id === 'gal'){ const l = [...t.files]; run(() => recibirFotos(l)); }
   if ('up' in t.dataset){ const i = S.up.items[t.dataset.up]; S.up.fecha = valor('up-f') || S.up.fecha; i.otro = t.value === '*'; i.estudio = i.otro ? '' : t.value; run(async () => { await autoRecorte(i); if (!S.up || !S.up.items.includes(i)) return; hojaSubir(); if (i.otro) $(`[data-upo="${t.dataset.up}"]`).focus(); }); }
   if ('upo' in t.dataset){ const n = t.dataset.upo, i = S.up.items[n]; autoRecorte(i).then(() => { if (!i.visto) pintarRec(n); }); }
@@ -694,7 +695,7 @@ async function entrar(){
   S.me = DB.get('perfiles', DB.yo); LS.set('sg_visto', true); elegirGrupo(); vistoAct = (S.guardia && actGuardia()[0] || {}).created_at || '0'; pintar(); RT.abrir();
 }
 setInterval(() => { if (S.me && !DEMO && document.visibilityState === 'visible') DB.sync().catch(() => {}); }, 45000);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden'){ if (S.me) DB.guardarYa(); } else if (S.me && !DEMO){ DB.sync().catch(() => {}); RT.abrir(); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden'){ if (S.me){ R.soltar('ent'); R.soltar('rec'); DB.guardarYa(); } } else if (S.me && !DEMO){ DB.sync().catch(() => {}); RT.abrir(); } });
 addEventListener('online', () => { if (S.me && !DEMO) DB.sync().catch(() => {}); }); addEventListener('offline', pintarSync);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 

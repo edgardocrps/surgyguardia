@@ -64,7 +64,7 @@ const RC = {
         origen:'recibido', ingreso:new Date().toISOString(), historia_lista:false, plan:q.plan, estado:q.op ? 'operado' : 'activo', cirugia:q.op ? RC.cirugia(q.dx) || null : null });
       log(p, `cargó del reporte a ${p.nombre}${p.diagnostico ? ' con ' + dxCorto(p) + ',' : ''} en ${lugar(p)}`); q.notas.forEach(t => crear('notas', p, { texto:'NOTA: ' + t }));
     });
-    if (c.grupo && c.r.grupo.length) R.guardar({ ent:c.r.grupo.join('\n') });
+    if (c.grupo && c.r.grupo.length) DB.update('guardias', S.guardia, { grupo_guardia:c.r.grupo.join('\n') });
     S.rc = null; S.pila = []; tab('salas'); toast(`${pl(l.length, 'paciente')} en la guardia`);
   },
 };
@@ -91,7 +91,7 @@ function vRecibir(){
     ${r.raras.length ? `<section class="panel p" style="margin-top:14px"><h2>${ic('alerta')}<span>No entendí estas líneas</span></h2>${r.raras.map(x => `<p>${esc(x)}</p>`).join('')}</section>` : ''}
     ${grupos.map(g => { const l = r.ps.filter(q => (q.sec === '?' ? '?' + q.secN : q.sec) === g), z = g[0] === '?' || g === 'operado' ? null : areaDe(g); return `<h2 class="h">${g === 'operado' ? 'Operados' : z ? z.varios || cap(z.n) : esc(cap(g.slice(1)))}</h2>${l.map(fila).join('')}`; }).join('')}
     ${r.fuera.length ? `<h2 class="h">No se agregan</h2><section class="panel p">${r.fuera.map(q => `<p>${esc(q.nombre || 'Sin identificar')}<small class="gris" style="display:block">${esc(q.sec.slice(1))}</small></p>`).join('')}</section>` : ''}
-    ${r.grupo.some(x => /:\s*\S/.test(x)) ? `<label class="casilla"><input type="checkbox" data-rcgrupo ${c.grupo ? 'checked' : ''}><span>Usar el grupo que recibe en mis reportes</span></label>` : ''}
+    ${r.grupo.some(x => /:\s*\S/.test(x)) ? `<label class="casilla"><input type="checkbox" data-rcgrupo ${c.grupo ? 'checked' : ''}><span>Poner el grupo que recibe como el de esta guardia</span></label>` : ''}
     <button class="btn am" data-a="rcGuardar" ${on ? '' : 'disabled'}>Agregar ${pl(on, 'paciente')}</button><button class="btn sua" data-a="rcVolver">Corregir el texto</button>`;
 }
 function vVerificar(){
