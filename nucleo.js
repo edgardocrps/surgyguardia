@@ -284,11 +284,11 @@ function cargarImg(blob){
   return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new ErrApp('No se pudo leer la foto')); i.src = url; }).finally(() => setTimeout(() => URL.revokeObjectURL(url), 5000));
 }
 const aJpeg = (c, q) => new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new ErrApp('No se pudo preparar la foto')), 'image/jpeg', q));
-async function reducir(file){
-  const img = await cargarImg(file); const k = Math.min(1, 2200 / Math.max(img.naturalWidth, img.naturalHeight));
+async function reducir(file, max = 2200, q = 0.86){
+  const img = await cargarImg(file); const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
   const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-  return aJpeg(c, 0.86);
+  return aJpeg(c, q);
 }
 const rotuloDe = (f, p) => [`${p.nombre}${p.edad != null ? `, ${p.edad} AÑOS` : ''}`, `${f.estudio}  ·  ${fmtF(f.fecha)}`];
 /* El rótulo va en una franja añadida DEBAJO de la placa: forma parte de la imagen y no tapa nada */

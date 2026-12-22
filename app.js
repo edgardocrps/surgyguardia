@@ -29,6 +29,8 @@ const IC = {
  "mas": "<path d=\"M12 5v14M5 12h14\"/>",
  "editar": "<path d=\"M17 3a2.8 2.8 0 0 1 4 4L7.5 20.5 2 22l1.5-5.5z\"/>",
  "cam": "<path d=\"M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z\"/><circle cx=\"12\" cy=\"13\" r=\"3.2\"/>",
+ "camMas": "<path fill=\"currentColor\" stroke=\"none\" d=\"M13.6 5H8.1L6.4 7.4H3.8A2.3 2.3 0 0 0 1.5 9.7v9A2.3 2.3 0 0 0 3.8 21h14.4a2.3 2.3 0 0 0 2.3-2.3v-7.2h-2.2a3.8 3.8 0 0 1-3.8-3.8V7a2 2 0 0 1 .1-.6z\"/><circle class=\"lente\" cx=\"11\" cy=\"14\" r=\"3.4\"/><path stroke-width=\"2.6\" d=\"M19.3 1.9v6.8M15.9 5.3h6.8\"/>",
+ "recorte": "<path d=\"M6 2v14a2 2 0 0 0 2 2h14\"/><path d=\"M18 22V8a2 2 0 0 0-2-2H2\"/>",
  "compartir": "<path d=\"M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M16 6l-4-4-4 4M12 2v13\"/>",
  "borrar": "<path d=\"M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15M10 11v6M14 11v6\"/>",
  "mover": "<path d=\"M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0z\"/><circle cx=\"12\" cy=\"10\" r=\"3\"/>",
@@ -41,7 +43,7 @@ const DIAS = ['DOMINGO','LUNES','MARTES','MIÉRCOLES','JUEVES','VIERNES','SÁBAD
 const MESES = ['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SEPTIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE'];
 const valor = id => { const e = document.getElementById(id); return e ? e.value : ''; };
 /* Los catálogos y los datos van en mayúsculas; en la interfaz se muestran como oración */
-const SIGLAS = { RX:'Rx', TAC:'TAC', PCR:'PCR', UCI:'UCI', HIV:'HIV', VDRL:'VDRL', PT:'PT', PTT:'PTT', FAST:'FAST', 'Nº':'Nº' };
+const SIGLAS = { RX:'Rx', AP:'AP', PA:'PA', TAC:'TAC', PCR:'PCR', UCI:'UCI', HIV:'HIV', VDRL:'VDRL', PT:'PT', PTT:'PTT', FAST:'FAST', 'Nº':'Nº' };
 const cap = t => { const x = String(t || '').split(' ').map(w => SIGLAS[w] || w.toLowerCase()).join(' '); return x[0] ? x[0].toUpperCase() + x.slice(1) : ''; };
 const persona = t => String(t || '').toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase());
 const aut = id => esc(persona(nombreDe(id)));
@@ -216,7 +218,7 @@ function filaEst(e){
   return `<div class="est ${e.estado}"><button class="ck" data-a="marcar" data-id="${e.id}" aria-label="${listo ? 'Volver a pendiente' : 'Marcar listo'}: ${esc(cap(e.descripcion))}"><i>${listo ? ic('ok') : ''}</i></button>
     <button class="cu" data-a="estudio" data-id="${e.id}"><b>${esc(e.descripcion)}</b>${v.length || e.resultado ? `<span class="vals">${v.map(([k, u]) => `<span><small>${k}</small><b>${esc(e.valores[k])}</b><small>${u}</small></span>`).join('')}${e.resultado ? `<span class="res">${esc(e.resultado)}</span>` : ''}</span>` : ''}
     <small class="${tarde ? 'tarde' : listo ? '' : 'espera'}">${listo ? `${aut(e.listo_por)}, ${fmtFH(e.listo_at)}` : e.hora ? `${tarde ? 'Ya tocaba a las' : 'Pendiente para las'} ${fmtHora(e.hora)}` : 'Pendiente'}</small></button>
-    <button class="red" data-a="fotoEst" data-id="${e.id}" aria-label="Agregar foto de ${esc(cap(e.descripcion))}">${ic('cam')}</button></div>`;
+    <button class="subef ${DB.m.fotos.some(f => f.estudio_id === e.id) ? 'ya' : ''}" data-a="fotoEst" data-id="${e.id}" aria-label="Subir foto de ${esc(cap(e.descripcion))}">${ic('camMas')}</button></div>`;
 }
 const imgFoto = (f, p) => { const u = ROT.listo(f, p); return u ? `<img src="${u}" alt="">` : `<span data-foto="${f.id}">cargando…</span>`; };
 function gridFotos(p, l, acc = 'verFoto', sel){ return `<div class="fotos">${l.map(f => `<button class="foto ${sel && sel.has(f.id) ? 'sel' : ''}" data-a="${acc}" data-id="${f.id}"><span class="im">${imgFoto(f, p)}</span><b>${esc(f.estudio)}</b><small>${esc(f.traida_de || `${persona(nombreDe(f.autor_id))}, ${fmtFH(f.created_at)}`)}</small></button>`).join('')}</div>`; }
@@ -233,7 +235,7 @@ function vPaciente(v){
       <h1>${esc(p.nombre)}</h1><p>${esc(cap(quien(p)) || 'Edad y sexo sin anotar')}</p><p class="dx">${esc(p.diagnostico || 'SIN DIAGNÓSTICO')}</p>
       <button class="ubic" data-a="mover">${ic(z.ic)}<b>${esc(cap(lugar(p)))}</b><span>Mover</span></button>
       <div class="seg" role="group" aria-label="Estado">${Object.entries(PRIORIDADES).map(([k, n]) => `<button class="${k} ${p.prioridad === k ? 'on' : ''}" data-a="prioridad" data-k="${k}">${cap(n)}</button>`).join('')}</div></header>
-    <div class="rap"><button data-a="camara">${ic('cam')}Foto</button><button data-a="agregarEst" data-k="lab">${ic('tubo')}Estudio</button><button data-a="nota">${ic('hablar')}Nota</button><button data-a="plan">${ic('editar')}Plan</button></div>
+    <div class="rap"><button class="sf" data-a="fotoNueva">${ic('camMas')}Subir foto</button><button data-a="agregarEst" data-k="lab">${ic('tubo')}Estudio</button><button data-a="nota">${ic('hablar')}Nota</button><button data-a="plan">${ic('editar')}Plan</button></div>
     <div class="tabs">${[['datos','Datos'],['fotos','Fotos', ft.length],['notas','Notas', nt.length],['historial','Historial']].map(([k, n, c]) => `<button class="${t === k ? 'on' : ''}" data-a="pestP" data-k="${k}">${n}${c ? ` <b>${c}</b>` : ''}</button>`).join('')}</div>${cuerpo}`;
 }
 function pestDatos(p){
@@ -249,7 +251,7 @@ function pestDatos(p){
 }
 function pestFotos(p, ft){
   const cats = ['RAYOS X','ECOSONOGRAMAS Y TAC','LABORATORIOS','OTRAS FOTOS'].map(c => [c, ft.filter(f => catFoto(f) === c)]).filter(x => x[1].length);
-  return `<div class="dos"><button class="btn am" data-a="camara">${ic('cam')}Cámara</button><button class="btn sua" data-a="galeria">${ic('galeria')}Galería</button></div>
+  return `<div class="dos"><button class="btn am" data-a="camara">${ic('camMas')}Tomar foto</button><button class="btn sua" data-a="galeria">${ic('galeria')}Galería</button></div>
     ${cats.map(([c, x]) => `<h2 class="h">${c === 'RAYOS X' ? 'Rayos X' : cap(c)}</h2>${gridFotos(p, x)}`).join('') || `<div class="vacio">${ic('galeria')}<b>Sin fotos</b>Rayos X, ecosonogramas o laboratorios. Cada foto sale con nombre, edad y fecha.</div>`}
     ${ft.length ? `<button class="btn" data-a="compartirFotos" data-id="${p.id}">${ic('compartir')}Enviar fotos</button>` : ''}`;
 }
@@ -260,14 +262,16 @@ const novedades = () => { const v = LS.get('sg_leido:' + S.guardia, ''); return 
 const vHistorial = () => { const l = actGuardia(); return l.length ? `<section class="panel p"><div class="hist">${l.slice(0, 300).map(a => lineaHist(a, true)).join('')}</div></section>` : `<div class="vacio">${ic('historial')}<b>Sin movimientos</b>Aquí sale cada cambio con su autor y su hora.</div>`; };
 
 /* ---------------- formulario ---------------- */
-function nuevoForm(area){ return { nombre:'', edad:'', sexo:'', cedula:'', telefono:'', diagnostico:'', antecedentes:'', area:area || '', cama:'', prioridad:'estable', trauma:false, plan:[], origen:'nuevo', ingreso:paraInput(Date.now()), est:{} }; }
+function nuevoForm(area){ S.otrasRx = false; return { nombre:'', edad:'', sexo:'', cedula:'', telefono:'', diagnostico:'', antecedentes:'', area:area || '', cama:'', prioridad:'estable', trauma:false, plan:[], origen:'nuevo', ingreso:paraInput(Date.now()), est:{} }; }
 /* Un toque = pendiente, dos = ya lo trae, tres = quitar */
 const chipsEst = (tipo, op, est) => `<div class="chips normal">${op.concat(Object.keys(est).filter(k => est[k].tipo === tipo && !op.includes(k))).map(d => `<button class="chip ${est[d] ? est[d].estado : ''}" data-a="ciclo" data-t="${tipo}" data-d="${esc(d)}">${est[d] && est[d].estado === 'listo' ? ic('ok') : ''}${esc(cap(d.replace(/^VALORACIÓN POR /, '')))}</button>`).join('')}</div>`;
+/* imágenes: primero los rayos X que le tocan a este paciente */
+const chipsImg = (est, dx, trauma, ya) => { const rx = rxDe(dx, trauma), op = (S.otrasRx ? rx.concat(RX_TODAS.filter(d => !rx.includes(d))) : rx).concat(OTRAS_IMGS).filter(d => !ya || !ya.has(d)); return chipsEst('img', op, est).replace(/<\/div>$/, S.otrasRx ? '</div>' : `<button class="chip mas" data-a="otrasRx">${ic('mas')}Otras Rx</button></div>`); };
 const inputsVal = (d, v, pre) => { const c = camposDe(d); return c.length ? `<div class="valg">${c.map(([k, u]) => `<label>${k}${u ? ` <span style="font-weight:400" class="min">${u}</span>` : ''}<input class="i" inputmode="decimal" data-val="${esc(pre)}" data-k="${k}" value="${esc(v && v[k] || '')}"></label>`).join('')}</div>` : ''; };
 function bloqueEst(est, tipos = ['lab','img','val']){
   const listos = Object.entries(est).filter(([, e]) => e.estado === 'listo' && e.tipo === 'lab');
   return `<p class="chico gris">Un toque: <b style="color:var(--vig)">Pendiente</b>. Dos toques: <b style="color:var(--est)">Ya lo tiene</b>. Tres: quitar.</p>
-    ${tipos.map(t => `<span class="f">${cap(TIPOS[t])}</span>${chipsEst(t, { lab:LABS, img:IMGS, val:VALS }[t], est)}`).join('')}
+    ${tipos.map(t => `<span class="f">${cap(TIPOS[t])}</span>${t === 'img' ? `<div id="chips-img">${chipsImg(est, S.f.diagnostico, S.f.trauma)}</div>` : chipsEst(t, { lab:LABS, val:VALS }[t], est)}`).join('')}
     ${listos.length ? `<span class="f">Valores (opcional)</span>${listos.map(([d, e]) => `<div style="margin-bottom:12px"><b class="chico">${esc(d)}</b>${inputsVal(d, e.valores, d) || `<input class="i" data-res="${esc(d)}" placeholder="RESULTADO" value="${esc(e.resultado || '')}">`}</div>`).join('')}` : ''}`;
 }
 function vForm(){
@@ -381,10 +385,10 @@ function hojaEstudio(id){
     <button class="btn pel" data-a="borrarEst" data-id="${id}">${ic('borrar')}Quitar</button>`);
 }
 function hojaAgregar(k){
-  const p = DB.get('pacientes', vista().pid); if (k){ S.ag = { k, est:{} }; } const a = S.ag, ya = new Set(ests(p.id).filter(e => e.estado === 'pendiente').map(e => e.descripcion)), op = { lab:LABS, img:IMGS, val:VALS, otro:[] }[a.k].filter(d => !ya.has(d));
+  const p = DB.get('pacientes', vista().pid); if (k){ S.ag = { k, est:{} }; S.otrasRx = false; } const a = S.ag, ya = new Set(ests(p.id).filter(e => e.estado === 'pendiente').map(e => e.descripcion)), op = { lab:LABS, img:[], val:VALS, otro:[] }[a.k].filter(d => !ya.has(d));
   const txt = valor('ag-o');
   hoja(`<h3>Agregar a ${esc(p.nombre)}</h3><div class="chips" style="margin:14px 0">${Object.entries(TIPOS).map(([t, n]) => `<button class="chip ${a.k === t ? 'on' : ''}" data-a="agTipo" data-k="${t}">${cap(n)}</button>`).join('')}</div>
-    ${a.k === 'otro' ? '' : bloqueEst(a.est, []) + chipsEst(a.k, op, a.est)}
+    ${a.k === 'otro' ? '' : bloqueEst(a.est, []) + (a.k === 'img' ? chipsImg(a.est, p.diagnostico, p.trauma, ya) : chipsEst(a.k, op, a.est))}
     <label class="f" for="ag-o">Otro (escríbelo)</label><input class="i" id="ag-o" value="${esc(txt)}" placeholder="${{ lab:'Ej: troponina', img:'Ej: Rx de fémur', val:'Ej: valoración por ORL', otro:'Ej: pasar sonda Foley' }[a.k]}"><button class="btn am" data-a="guardarAg">Agregar</button>`);
 }
 function hojaMover(){
@@ -419,25 +423,36 @@ function traerPac(id){
 function pedirFotos(pid, est, camara){ S.pf = { pid, est }; const i = $(camara ? '#cam' : '#gal'); i.value = ''; i.click(); }
 async function recibirFotos(files){
   const c = S.pf; S.pf = null; if (!c || !files.length) return;
-  const items = []; for (const f of files){ if (f.type && !/^image\//.test(f.type)) continue; const b = await reducir(f); items.push({ blob:b, url:URL.createObjectURL(b), estudio:c.est ? c.est.descripcion : '' }); }
+  const items = []; for (const f of files){ if (f.type && !/^image\//.test(f.type)) continue; const base = await reducir(f, 4000, 0.95); items.push({ base, url0:URL.createObjectURL(base), estudio:c.est ? c.est.descripcion : '' }); }
   try{ if (window.Android && Android.limpiarCamara) Android.limpiarCamara(); }catch(e){}
   if (!items.length) throw new ErrApp('Ese archivo no es una foto');
+  for (const i of items) await autoRecorte(i);
   S.up = { pid:c.pid, items, fecha:hoyISO() }; hojaSubir();
 }
+/* las radiografías se recortan solas; lo demás, sólo si se pide. Se muestra antes de subir y se puede corregir */
+async function ponerRecorte(i, q){ i.q = q; const todo = q && q.every((p, n) => Math.abs(p[0] - REC.TODO[n][0]) + Math.abs(p[1] - REC.TODO[n][1]) < .02); i.rec = q && !todo ? await REC.aplicar(i.base, q) : null; if (i.url1) URL.revokeObjectURL(i.url1); i.url1 = i.rec ? URL.createObjectURL(i.rec) : ''; }
+async function autoRecorte(i){
+  if (i.manual) return; const placa = REC.esPlaca(i.estudio); if (placa === !!i.auto) return; i.auto = placa; i.visto = false;
+  try{ if (placa && i.det === undefined){ const d = await REC.detectar(i.base); i.det = d && d.q; } await ponerRecorte(i, placa ? i.det : null); }catch(e){ i.det = null; await ponerRecorte(i, null); }
+}
+const recHTML = (i, n) => `<img src="${i.url1 || i.url0}" alt="Así se guardará la foto"><button class="rcb" data-a="recortar" data-n="${n}">${ic('recorte')}${i.rec ? 'Ajustar' : 'Recortar'}</button>`;
+const recTxt = i => i.rec ? 'Recortada. Revisa que se vea la placa completa.' : REC.esPlaca(i.estudio) && !i.manual ? 'No se distingue el borde de la placa. Puedes recortarla tú.' : '';
+function pintarRec(n){ const i = S.up && S.up.items[n], e = $(`[data-rec="${n}"]`); if (!e) return; e.innerHTML = recHTML(i, n); $(`[data-rect="${n}"]`).textContent = recTxt(i); i.visto = true; }
 function hojaSubir(){
   const u = S.up, p = DB.get('pacientes', u.pid), pe = [...new Set(pends(p.id).filter(e => e.tipo !== 'otro').map(e => e.descripcion))], fuera = l => l.filter(d => !pe.includes(d));
-  const grupo = (t, l, s) => l.length ? `<optgroup label="${t}">${l.map(d => `<option value="${esc(d)}" ${d === s ? 'selected' : ''}>${esc(cap(d))}</option>`).join('')}</optgroup>` : '', otras = ['VALORACIÓN','INFORME'], todas = pe.concat(IMGS, LABS, ['LABORATORIOS'], otras);
+  const grupo = (t, l, s) => l.length ? `<optgroup label="${t}">${l.map(d => `<option value="${esc(d)}" ${d === s ? 'selected' : ''}>${esc(cap(d))}</option>`).join('')}</optgroup>` : '', otras = ['VALORACIÓN','INFORME'], rx0 = rxDe(p.diagnostico, p.trauma), rx = rx0.concat(RX_TODAS.filter(d => !rx0.includes(d))), todas = pe.concat(IMGS, LABS, ['LABORATORIOS'], otras);
   hoja(`<h3>${pl(u.items.length, 'foto')} de ${esc(p.nombre)}</h3><p class="gris">Al pie de cada foto saldrá <b>${esc(rotuloDe({ estudio:'', fecha:u.fecha }, p)[0])}</b>, el estudio y la fecha.</p>
-    ${u.items.map((i, n) => { if (i.estudio && !todas.includes(i.estudio)) i.otro = true; return `<div class="up"><img src="${i.url}" alt=""><div><select class="i" data-up="${n}" aria-label="¿Qué estudio es?"><option value="">¿Qué estudio es?</option>${grupo('Pendientes', pe, i.estudio)}${grupo('Imágenes', fuera(IMGS), i.estudio)}${grupo('Laboratorios', ['LABORATORIOS'].concat(fuera(LABS)), i.estudio)}${grupo('Otras', otras, i.estudio)}<option value="*" ${i.otro ? 'selected' : ''}>Otro (escribir)</option></select>${i.otro ? `<input class="i" style="margin-top:6px" data-upo="${n}" placeholder="Ej: Rx de fémur derecho" value="${esc(i.estudio)}">` : ''}</div></div>`; }).join('')}
+    ${u.items.map((i, n) => { if (i.estudio && !todas.includes(i.estudio)) i.otro = true; i.visto = true; return `<div class="up"><div class="rec" data-rec="${n}">${recHTML(i, n)}</div><div><select class="i" data-up="${n}" aria-label="¿Qué estudio es?"><option value="">¿Qué estudio es?</option>${grupo('Pendientes', pe, i.estudio)}${grupo('Rayos X', fuera(rx), i.estudio)}${grupo('Ecos y tomografías', fuera(OTRAS_IMGS), i.estudio)}${grupo('Laboratorios', ['LABORATORIOS'].concat(fuera(LABS)), i.estudio)}${grupo('Otras', otras, i.estudio)}<option value="*" ${i.otro ? 'selected' : ''}>Otro (escribir)</option></select>${i.otro ? `<input class="i" style="margin-top:6px" data-upo="${n}" placeholder="Ej: Rx de fémur derecho" value="${esc(i.estudio)}">` : ''}<p class="chico gris" data-rect="${n}">${recTxt(i)}</p></div></div>`; }).join('')}
     <label class="f" for="up-f">Fecha en que se hizo</label><input class="i" id="up-f" type="date" max="${hoyISO()}" value="${u.fecha}"><button class="btn am" data-a="subir">Subir ${u.items.length > 1 ? 'fotos' : 'foto'}</button>`);
 }
 async function subirFotos(){
   const u = S.up, p = DB.get('pacientes', u.pid); u.fecha = valor('up-f') || hoyISO();
   if (u.items.some(i => !U(i.estudio))) throw new ErrApp('Indica qué estudio es cada foto');
+  for (const [n, i] of u.items.entries()){ await autoRecorte(i); if (!i.visto){ pintarRec(n); if (i.rec) throw new ErrApp('Recorté la placa. Revísala y toca subir otra vez.'); } }
   const hechos = [];
   for (const i of u.items){
     const est = U(i.estudio), e = pends(p.id).find(x => x.descripcion === est) || ests(p.id).find(x => x.descripcion === est), ruta = `${S.grupo}/${p.id}/${uuid()}.jpg`;
-    await DB.upload(ruta, i.blob);
+    await DB.upload(ruta, i.rec || await reducir(i.base));
     crear('fotos', p, { estudio_id:e ? e.id : null, ruta, estudio:est, fecha:u.fecha });
     if (e && e.estado === 'pendiente'){ DB.update('estudios', e.id, { estado:'listo', listo_por:S.me.id, listo_at:new Date().toISOString() }); }
     hechos.push(est);
@@ -465,8 +480,9 @@ async function prepararSh(){
   if (S.sh === s && $('#sheet-root').classList.contains('open')) hojaSh(p, fotosDe(s.pid));
 }
 const a64 = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result.split(',')[1]); r.onerror = rej; r.readAsDataURL(b); });
-async function compartirArchivos(files, texto){
-  if (window.Android && Android.fotoCompartir){ Android.fotosNuevas(); for (const f of files) Android.fotoCompartir(f.name, await a64(f)); Android.fotosEnviar(texto || ''); return; }
+/* sólo las fotos, sin mensaje: los datos ya van escritos al pie de cada una */
+async function compartirArchivos(files){
+  if (window.Android && Android.fotoCompartir){ Android.fotosNuevas(); for (const f of files) Android.fotoCompartir(f.name, await a64(f)); Android.fotosEnviar(''); return; }
   if (navigator.canShare && navigator.canShare({ files })) return navigator.share({ files });
   for (const f of files){ const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); await new Promise(r => setTimeout(r, 300)); }
   toast('Fotos descargadas: este navegador no tiene menú de compartir');
@@ -554,6 +570,7 @@ const A = {
   setF:e => { const f = S.f, { k, v } = e.dataset; f[k] = k === 'sexo' && f[k] === v ? '' : v; f.toco = true; repForm(); },
   dx:e => { const f = S.f, d = e.dataset.d; f.diagnostico = f.diagnostico.trim() ? f.diagnostico.trim() + ' + ' + d : d; f.toco = true; repForm(); },
   trauma:() => { const f = S.f; f.trauma = !f.trauma; f.toco = true; if (f.trauma){ TRAUMA.forEach(([t, d]) => { if (!f.est[d]) f.est[d] = { tipo:t, estado:'pendiente' }; }); if (!f.diagnostico.trim()) f.diagnostico = 'POLITRAUMATIZADO'; if (f.prioridad === 'estable') f.prioridad = 'vigilar'; } else { TRAUMA.forEach(([, d]) => { if (f.est[d] && f.est[d].estado === 'pendiente') delete f.est[d]; }); if (f.diagnostico === 'POLITRAUMATIZADO') f.diagnostico = ''; } repForm(); },
+  otrasRx:() => { S.otrasRx = true; vista().v === 'form' ? repForm() : hojaAgregar(); },
   ciclo:e => { const { d, t } = e.dataset; if (vista().v === 'form'){ cicloEst(S.f.est, d, t); S.f.toco = true; repForm(); } else { cicloEst(S.ag.est, d, t); hojaAgregar(); } },
   guardar:e => guardarForm(!!e.dataset.otro),
   prioridad:e => { const p = P(), k = e.dataset.k; if (p.prioridad === k) return; DB.update('pacientes', p.id, { prioridad:k }); log(p, 'cambió estado a ' + PRIORIDADES[k]); repintar(); },
@@ -582,7 +599,10 @@ const A = {
   async borrarNota(e){ if (!await preguntar('¿Borrar esta nota?', 'Borrar', true)) return; const n = DB.get('notas', e.dataset.id); DB.remove('notas', n.id); log(P(), 'borró una nota'); repintar(); },
   /* fotos */
   camara:() => pedirFotos(P().id, null, true), galeria:() => pedirFotos(P().id, null, false),
-  fotoEst:e => { const x = DB.get('estudios', e.dataset.id); S.fe = x; hoja(`<h3>Foto de ${esc(x.descripcion)}</h3><div class="dos" style="margin-top:14px"><button class="btn am" data-a="feCam">${ic('cam')}Cámara</button><button class="btn sua" data-a="feGal">${ic('galeria')}Galería</button></div>`); },
+  fotoNueva:() => hoja(`<h3>Subir foto de ${esc(P().nombre)}</h3><div class="dos" style="margin-top:14px"><button class="btn am" data-a="fnCam">${ic('camMas')}Tomar foto</button><button class="btn sua" data-a="fnGal">${ic('galeria')}Galería</button></div>`),
+  fnCam:() => { cerrarHoja(); pedirFotos(P().id, null, true); }, fnGal:() => { cerrarHoja(); pedirFotos(P().id, null, false); },
+  recortar(e){ const n = +e.dataset.n, i = S.up.items[n]; REC.editar(i.url0, i.q || (REC.esPlaca(i.estudio) ? null : REC.TODO), i.base).then(q => { if (q && S.up && S.up.items[n] === i) run(async () => { i.manual = true; await ponerRecorte(i, q); pintarRec(n); }); }); },
+  fotoEst:e => { const x = DB.get('estudios', e.dataset.id); S.fe = x; hoja(`<h3>Foto de ${esc(x.descripcion)}</h3><div class="dos" style="margin-top:14px"><button class="btn am" data-a="feCam">${ic('camMas')}Tomar foto</button><button class="btn sua" data-a="feGal">${ic('galeria')}Galería</button></div>`); },
   feCam:() => { const x = S.fe; cerrarHoja(); pedirFotos(x.paciente_id, x, true); }, feGal:() => { const x = S.fe; cerrarHoja(); pedirFotos(x.paciente_id, x, false); },
   subir:subirFotos, verFoto:e => verFoto(e.dataset.id), irFoto:e => verFoto(e.dataset.id), invertir:() => { const i = $('#viewer .vb img'); if (i) i.classList.toggle('inv'); },
   editarFoto:e => { const f = DB.get('fotos', e.dataset.id); cerrarVisor(); hoja(`<h3>Datos de la foto</h3><label class="f" for="ef-e">Estudio</label><input class="i" id="ef-e" list="ef-l" value="${esc(f.estudio)}"><datalist id="ef-l">${IMGS.concat(LABS).map(d => `<option value="${esc(d)}">`).join('')}</datalist><label class="f" for="ef-f">Fecha en que se hizo</label><input class="i" id="ef-f" type="date" value="${f.fecha}"><button class="btn am" data-a="guardarFoto" data-id="${f.id}">Guardar</button>`); },
@@ -590,7 +610,7 @@ const A = {
   async borrarFoto(e){ const f = DB.get('fotos', e.dataset.id); if (!await preguntar(`¿Borrar para siempre la foto <b>${esc(f.estudio)}</b>?`, 'Borrar', true)) return; const p = DB.get('pacientes', f.paciente_id); DB.remove('fotos', f.id); DB.removeFiles([f.ruta]); log(p, 'borró foto: ' + f.estudio); cerrarVisor(); repintar(); },
   enviarFoto:e => { const f = DB.get('fotos', e.dataset.id); cerrarVisor(); hojaCompartir(f.paciente_id, [f.id]); },
   compartirFotos:e => hojaCompartir(e.dataset.id), shSel:e => { const s = S.sh, i = e.dataset.id; s.sel.has(i) ? s.sel.delete(i) : s.sel.add(i); prepararSh(); hojaSh(DB.get('pacientes', s.pid), fotosDe(s.pid)); },
-  async shEnviar(){ const s = S.sh, p = DB.get('pacientes', s.pid); await compartirArchivos(s.files, `${p.nombre}${p.edad != null ? `, ${p.edad} años` : ''}. ${p.diagnostico || ''}`); cerrarHoja(); },
+  async shEnviar(){ await compartirArchivos(S.sh.files); cerrarHoja(); },
   compartirPac:() => { const p = P(); return compartirTexto(`${lugar(p)}\n${resumenPac(p)}`); },
   enviarEntrega:() => compartirTexto(textoEntrega()), copiarEntrega:() => copiar(textoEntrega(), 'Texto copiado'),
 };
@@ -599,7 +619,7 @@ function crearGuardia(f){ const id = idGuardia(S.grupo, f); if (!DB.get('guardia
 document.addEventListener('click', e => { const el = e.target.closest('[data-a]'); if (!el || el.disabled) return; const f = A[el.dataset.a]; if (f) run(async () => f(el)); });
 document.addEventListener('input', e => {
   const t = e.target, d = t.dataset;
-  if (d.f){ S.f[d.f] = t.value; S.f.toco = true; }
+  if (d.f){ S.f[d.f] = t.value; S.f.toco = true; if (d.f === 'diagnostico' && $('#chips-img')) $('#chips-img').innerHTML = chipsImg(S.f.est, t.value, S.f.trauma); }
   if (d.k && 'val' in d){ const v = t.value.trim(); if (S.ed && !d.val) S.ed.valores[d.k] = v; else { const x = (vista().v === 'form' ? S.f : S.ag).est[d.val]; x.valores = { ...(x.valores || {}), [d.k]:v }; } }
   if ('res' in d) (vista().v === 'form' ? S.f : S.ag).est[d.res].resultado = U(t.value);
   if ('upo' in d) S.up.items[d.upo].estudio = t.value;
@@ -607,13 +627,15 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.id === 'cam' || t.id === 'gal'){ const l = [...t.files]; run(() => recibirFotos(l)); }
-  if ('up' in t.dataset){ const i = S.up.items[t.dataset.up]; S.up.fecha = valor('up-f') || S.up.fecha; i.otro = t.value === '*'; i.estudio = i.otro ? '' : t.value; hojaSubir(); if (i.otro) $(`[data-upo="${t.dataset.up}"]`).focus(); }
+  if ('up' in t.dataset){ const i = S.up.items[t.dataset.up]; S.up.fecha = valor('up-f') || S.up.fecha; i.otro = t.value === '*'; i.estudio = i.otro ? '' : t.value; run(async () => { await autoRecorte(i); if (!S.up || !S.up.items.includes(i)) return; hojaSubir(); if (i.otro) $(`[data-upo="${t.dataset.up}"]`).focus(); }); }
+  if ('upo' in t.dataset){ const n = t.dataset.upo, i = S.up.items[n]; autoRecorte(i).then(() => { if (!i.visto) pintarRec(n); }); }
 });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'pw') run(A[S.auth === 'reg' ? 'registrar' : 'ingresar']); if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.id !== 'pw') e.target.blur(); });
 document.addEventListener('focusout', () => setTimeout(() => { if (S.sucio && S.me) repintar(); }, 200));
 
 /* botón "atrás" del teléfono */
 window.__atras = () => {
+  if (REC.cerrar){ REC.cerrar(); return true; }
   if ($('#dlg-root').classList.contains('open')){ cerrarDlg(false); return true; }
   if ($('#viewer').classList.contains('open')){ cerrarVisor(); return true; }
   if ($('#sheet-root').classList.contains('open')){ cerrarHoja(); return true; }
@@ -659,7 +681,7 @@ function semilla(){
   const G1 = idGuardia(g, hoy), G0 = idGuardia(g, ay); DB.insert('guardias', [{ id:G1, grupo_id:g, fecha:hoy }, { id:G0, grupo_id:g, fecha:ay, entregada_at:h(120) }]);
   const pac = (gid, nombre, edad, sexo, area, cama, dx, prioridad, est, autor, hs, x) => { const p = DB.insert('pacientes', { guardia_id:gid, nombre, edad, sexo, area, cama, diagnostico:dx, prioridad, origen:'nuevo', estado:'activo', trauma:false, historia_lista:false, ingreso:h(hs), created_by:autor, ...x });
     est.forEach(([tipo, d, valores]) => crear('estudios', p, { tipo, descripcion:d, estado:valores ? 'listo' : 'pendiente', valores:valores || null, listo_por:valores ? autor : null, listo_at:valores ? h(hs - .5) : null, created_by:autor })); crear('actividad', p, { accion:`INGRESÓ A ${nombre} CON ${dx} EN ${lugar(p)}`, autor_id:autor, created_at:h(hs) }); return p; };
-  pac(G1, 'PEDRO PÉREZ', 30, 'M', 'pab1', '', 'POLITRAUMATIZADO', 'critico', [['lab', HC1, { LEU:'14.2', HB:'12.1', HTO:'36', PLT:'210' }], ['lab', HC2], ['img','RX DE TÓRAX'], ['img','RX DE PELVIS']], 'demo-3', 3, { trauma:true });
+  pac(G1, 'PEDRO PÉREZ', 30, 'M', 'pab1', '', 'POLITRAUMATIZADO', 'critico', [['lab', HC1, { LEU:'14.2', HB:'12.1', HTO:'36', PLT:'210' }], ['lab', HC2], ['img','RX DE TÓRAX PA'], ['img','RX DE PELVIS CENTRADA EN PUBIS']], 'demo-3', 3, { trauma:true });
   pac(G1, 'MARÍA PÉREZ', 24, 'F', 'tratamiento', '4', 'APENDICITIS AGUDA', 'vigilar', [['lab','HEMATOLOGÍA COMPLETA'], ['lab','EXAMEN DE ORINA']], 'demo-3', 2);
   pac(G1, 'JOSÉ GÓMEZ', 52, 'M', 'obsh', '11', 'CÓLICO BILIAR', 'estable', [['lab','HEMATOLOGÍA COMPLETA', { LEU:'9.1', HB:'13.8' }], ['lab','GLICEMIA', { GLI:'98' }], ['lab','CREATININA', { CREA:'0.9' }]], 'demo-2', 6, { historia_lista:true, historia_por:'demo-2', historia_at:h(5), origen:'recibido' });
   pac(G0, 'CARMEN DÍAZ', 61, 'F', 'obsm', '7', 'OBSTRUCCIÓN INTESTINAL', 'vigilar', [['img','RX DE ABDOMEN', {}]], 'demo-2', 140);
