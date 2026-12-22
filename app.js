@@ -43,7 +43,7 @@ const DIAS = ['DOMINGO','LUNES','MARTES','MIÉRCOLES','JUEVES','VIERNES','SÁBAD
 const MESES = ['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SEPTIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE'];
 const valor = id => { const e = document.getElementById(id); return e ? e.value : ''; };
 /* Los catálogos y los datos van en mayúsculas; en la interfaz se muestran como oración */
-const SIGLAS = { RX:'Rx', AP:'AP', PA:'PA', TAC:'TAC', PCR:'PCR', UCI:'UCI', HIV:'HIV', VDRL:'VDRL', PT:'PT', PTT:'PTT', FAST:'FAST', 'Nº':'Nº' };
+const SIGLAS = { RX:'Rx', AP:'AP', PA:'PA', TAC:'TAC', PCR:'PCR', UCI:'UCI', UCE:'UCE', ANGIOTC:'AngioTC', HIV:'HIV', VDRL:'VDRL', PT:'PT', PTT:'PTT', FAST:'FAST', 'Nº':'Nº' };
 const cap = t => { const x = String(t || '').split(' ').map(w => SIGLAS[w] || w.toLowerCase()).join(' '); return x[0] ? x[0].toUpperCase() + x.slice(1) : ''; };
 const persona = t => String(t || '').toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase());
 const aut = id => esc(persona(nombreDe(id)));
@@ -85,7 +85,9 @@ const idGuardia = (grupo, fecha) => grupo.slice(0, 28) + fecha.replace(/-/g, '')
 function abrirCarpeta(id, y){ S.guardia = DB.abierta = id; LS.set('sg_guardia', id); if (y !== false) tab('salas'); if (!DEMO) DB.sync().catch(() => {}); }
 
 /* ---------------- consultas ---------------- */
-const pacs = (gid = S.guardia) => DB.m.pacientes.filter(p => p.guardia_id === gid);
+const esEsp = p => ESPECIALES.some(a => a.id === p.area);
+const pacs = (gid = S.guardia) => DB.m.pacientes.filter(p => p.guardia_id === gid && !esEsp(p));
+const especiales = (k, gid = S.guardia) => DB.m.pacientes.filter(p => p.guardia_id === gid && (k ? p.area === k : esEsp(p))).sort((a, b) => a.created_at < b.created_at ? -1 : 1);
 const orden = (a, b) => ORDEN_PRI[a.prioridad] - ORDEN_PRI[b.prioridad] || (parseInt(a.cama) || 99) - (parseInt(b.cama) || 99) || (a.ingreso < b.ingreso ? -1 : 1);
 /* El operado sigue ocupando cama: cuenta en su sala, en pendientes y en la entrega */
 const enCama = p => p.estado === 'activo' || p.estado === 'operado';
@@ -99,7 +101,7 @@ const quien = p => [p.edad != null ? `${p.edad} años` : '', p.sexo === 'M' ? 'M
 const camaTxt = p => p.cama ? (/^\d+$/.test(p.cama) ? 'CAMA ' + p.cama : p.cama) : '';
 const lugar = p => areaDe(p.area).n + (p.cama ? ', ' + camaTxt(p) : '');
 const valsTxt = e => [camposDe(e.descripcion).filter(([k]) => e.valores && e.valores[k]).map(([k]) => `${k} ${e.valores[k]}`).join(' · '), e.resultado].filter(Boolean).join(' · ');
-const catFoto = f => /^(RX|RAYOS)/.test(f.estudio) ? 'RAYOS X' : /^(ECO|TAC|RESON)/.test(f.estudio) ? 'ECOSONOGRAMAS Y TAC' : LABS.includes(f.estudio) || /^(LABORAT|HEMATOL)/.test(f.estudio) ? 'LABORATORIOS' : 'OTRAS FOTOS';
+const catFoto = f => /^(RX|RAYOS)/.test(f.estudio) ? 'RAYOS X' : /^(ECO|TAC|RESON)/.test(f.estudio) ? 'ECOSONOGRAMAS Y TAC' : LABS.includes(f.estudio) || /^(LABORAT|HEMATOL)/.test(f.estudio) ? 'LABORATORIOS' : ESPECIALES.some(z => z.n === f.estudio) ? 'HOJA' : 'OTRAS FOTOS';
 const num = s => { const n = parseFloat(String(s).replace(',', '.')); return isNaN(n) ? null : n; };
 /* Cómo se movieron HB y leucocitos entre hematologías (sólo la resta, sin interpretar) */
 function evolucion(pid){
@@ -122,7 +124,7 @@ function pintar(){
   if (S.guardia && !G()) S.guardia = null;
   const v = vista();
   if (v.pid && !DB.get('pacientes', v.pid)){ S.pila = [{ v:'salas' }]; return pintar(); }
-  const V = { guardias:vGuardias, salas:vSalas, sala:vSala, filtro:vFiltro, apartado:vApartado, paciente:vPaciente, form:vForm, pendientes:vPendientes, entrega:vEntrega, historial:vHistorial, mas:vMas }[v.v];
+  const V = { guardias:vGuardias, salas:vSalas, sala:vSala, filtro:vFiltro, apartado:vApartado, paciente:vPaciente, form:vForm, pendientes:vPendientes, entrega:vEntrega, reporte:vReporte, esp:vEsp, recibir:vRecibir, verificar:vVerificar, historial:vHistorial, mas:vMas }[v.v];
   const nec = !['guardias','mas'].includes(v.v) && !S.guardia;
   a.innerHTML = cabeza(v) + `<div id="syncst"></div><main class="wrap">${DEMO && TABS.includes(v.v) ? '<div class="aviso">Modo demo: pacientes inventados, sólo en este teléfono.</div>' : ''}${nec ? sinCarpeta() : V(v)}</main>` + (['form','paciente'].includes(v.v) ? '' : barra(v.v));
   pintarSync(); llenarFotos();
@@ -134,12 +136,13 @@ function cabeza(v){
   if (v.v === 'paciente') return '';
   const nuevos = g ? novedades().length : 0, hist = g ? `<button class="red" data-a="historial" aria-label="Quién hizo qué">${ic('historial')}${nuevos ? `<u>${nuevos > 99 ? '99+' : nuevos}</u>` : ''}</button>` : '';
   if (v.v === 'sala'){ const z = areaDe(v.area), n = activos().filter(p => p.area === z.id).length; return `<header class="cab sala" ${sen(z.id)}>${volver}<div class="tit"><h1>${cap(z.n)}</h1><p>${pl(n, 'paciente')} de cirugía</p></div><span class="gran">${ic(z.ic)}</span></header>`; }
+  if (v.v === 'esp'){ const z = areaDe(v.k), n = especiales(v.k).filter(p => !p.historia_lista).length; return `<header class="cab sala" ${sen(z.id)}>${volver}<div class="tit"><h1>${z.varios}</h1><p>${n ? `${n} ${z.no.toLowerCase()}` : 'Al día'}</p></div><span class="gran">${ic(z.ic)}</span></header>`; }
   const sol = soyAdmin() ? DB.m.miembros.filter(m => m.grupo_id === S.grupo && m.estado === 'pendiente').length : 0;
-  const t = { guardias:['Guardias', gr && persona(gr.nombre)], salas:[dia || 'Emergencia', g ? cap(rangoG(g.fecha)).replace(/am/g, 'AM') : ''], filtro:[v.t, dia], apartado:[v.t, dia], form:[v.id ? 'Editar datos' : 'Ingresar paciente', v.id ? '' : dia], pendientes:['Pendientes', dia], entrega:['Entrega', dia], historial:['Quién hizo qué', dia], mas:['Mi grupo', gr && persona(gr.nombre)] }[v.v];
+  const t = { guardias:['Guardias', gr && persona(gr.nombre)], salas:[dia || 'Emergencia', g ? cap(rangoG(g.fecha)).replace(/am/g, 'AM') : ''], filtro:[v.t, dia], apartado:[v.t, dia], reporte:['Reporte', dia], recibir:['Cargar reporte', dia], verificar:['Verificar en cama', (x => `${x.ya.length} de ${x.ya.length + x.falta.length} verificados`)(verif())], form:[v.id ? 'Editar datos' : S.f && esEsp(S.f) ? areaDe(S.f.area).nuevo : 'Ingresar paciente', v.id ? '' : dia], pendientes:['Pendientes', dia], entrega:['Entrega', dia], historial:['Quién hizo qué', dia], mas:['Mi grupo', gr && persona(gr.nombre)] }[v.v];
   return `<header class="cab">${S.pila.length > 1 || v.v === 'mas' ? (S.pila.length > 1 ? volver : '') : ''}<div class="tit"><h1>${esc(t[0])}</h1>${t[1] ? `<p>${esc(t[1])}</p>` : ''}</div>${TABS.includes(v.v) && v.v !== 'mas' ? hist + `<button class="avatar" data-a="tab" data-v="mas" aria-label="Mi grupo y mi cuenta">${esc(iniciales(S.me.nombre))}${sol ? `<u>${sol}</u>` : ''}</button>` : ''}</header>`;
 }
 function barra(cur){
-  const np = S.guardia ? activos().reduce((n, p) => n + pends(p.id).length, 0) : 0, act = { sala:'salas', filtro:'salas', apartado:'salas', historial:'salas' }[cur] || cur;
+  const np = S.guardia ? activos().reduce((n, p) => n + pends(p.id).length, 0) + especiales().filter(p => !p.historia_lista).length : 0, act = { esp:'salas', recibir:'salas', verificar:'salas', reporte:'entrega', sala:'salas', filtro:'salas', apartado:'salas', historial:'salas' }[cur] || cur;
   const b = (v, i, t, n) => `<button class="${act === v ? 'on' : ''}" data-a="tab" data-v="${v}">${ic(i)}<span>${t}</span>${n ? `<u>${n}</u>` : ''}</button>`;
   return `<nav class="dock">${b('salas','salas','Salas')}${b('pendientes','reloj','Pendientes', np)}<button class="mas" data-a="nuevo" aria-label="Ingresar paciente">${ic('mas')}</button>${b('entrega','entrega','Entrega')}${b('guardias','carpeta','Guardias')}</nav>`;
 }
@@ -183,7 +186,7 @@ function vGuardias(){
   return cab + (l.length ? l.map(g => {
     const m = cap(`${MESES[+g.fecha.slice(5, 7) - 1]} ${g.fecha.slice(0, 4)}`), h = m !== mes ? `<h2 class="mes">${mes = m}</h2>` : '';
     const ps = pacs(g.id), n = ps.filter(p => p.origen === 'nuevo').length, ya = g.fecha === hoy, est = ya ? 'En curso' : g.entregada_at ? 'Entregada' : g.fecha > hoy ? 'Próxima' : 'Sin entregar';
-    return h + `<button class="carp ${ya ? 'ya' : ''}" data-a="carpeta" data-id="${g.id}"><span class="dia"><b>${+g.fecha.slice(8, 10)}</b>${cap(DIAS[aFecha(g.fecha).getDay()]).slice(0, 3)}</span><span class="cu"><b>${pl(ps.length, 'paciente')}</b><small>${ps.length ? `${pl(n, 'ingreso', 'ingresos')}, ${pl(ps.length - n, 'recibido')}` : 'Carpeta vacía'}</small>${ps.length ? `<span class="tira">${APARTADOS.map(([k]) => { const c = ps.filter(p => p.estado === k).length; return c ? `<i class="ap-${k}" style="flex:${c}"></i>` : ''; }).join('')}</span>` : ''}</span><span class="et ${ya ? 'hoy' : g.entregada_at ? 'si' : ''}">${est}</span></button>`;
+    return h + `<button class="carp ${ya ? 'ya' : ''}" data-a="carpeta" data-id="${g.id}"><span class="dia"><b>${+g.fecha.slice(8, 10)}</b>${cap(DIAS[aFecha(g.fecha).getDay()]).slice(0, 3)}</span><span class="cu"><b>${pl(ps.length, 'paciente')}</b><small>${ps.length ? `${pl(n, 'ingreso', 'ingresos')}, ${pl(ps.length - n, 'recibido')}` : 'Carpeta vacía'}</small>${ps.length ? `<span class="tira">${APARTADOS.map(([k]) => { const c = ps.filter(p => apDe(p) === k).length; return c ? `<i class="ap-${k}" style="flex:${c}"></i>` : ''; }).join('')}</span>` : ''}</span><span class="et ${ya ? 'hoy' : g.entregada_at ? 'si' : ''}">${est}</span></button>`;
   }).join('') : `<div class="vacio">${ic('carpeta')}<b>Todavía no hay guardias</b>Cada guardia es una carpeta con sus propios pacientes, de 8 AM a 8 AM.</div>`) + `<button class="btn sua" data-a="otraFecha">Crear guardia de otro día</button>`;
 }
 
@@ -192,17 +195,20 @@ const caras = (l, max) => `<span class="caras">${l.slice(0, max).map(p => `<i cl
 function vSalas(){
   const a = activos(), np = a.reduce((n, p) => n + pends(p.id).length, 0), n = k => a.filter(FILTROS[k][1]).length;
   const f = (k, i, t, c, num) => `<button class="fila ${c}" data-a="filtro" data-k="${k}">${ic(i)}<span>${t}</span><b>${num == null ? n(k) : num}</b>${ic('der')}</button>`;
-  return `<div class="plano">${AREAS.map(z => { const l = a.filter(p => p.area === z.id), g = z.w === 3; return `<button class="zona ${g ? '' : 'chica'} ${l.length ? '' : 'libre'}" style="--s:${z.col};grid-column:span ${z.w}" data-a="sala" data-area="${z.id}" aria-label="${cap(z.n)}: ${pl(l.length, 'paciente')}"><span class="n">${l.length}</span><span class="dib">${ic(z.ic)}</span><b>${cap(z.c)}</b>${l.length ? caras(l, g ? 4 : 2) : ''}</button>`; }).join('')}</div>
+  const nada = !pacs().length;
+  return `${nada ? `<div style="margin:-12px 0 14px">${cargarBtn(true)}</div>` : avisoVerif()}<div class="plano">${AREAS.map(z => { const l = a.filter(p => p.area === z.id), g = z.w === 3; return z.x && !l.length ? '' : `<button class="zona ${g ? '' : 'chica'} ${l.length ? '' : 'libre'}" style="--s:${z.col};grid-column:span ${z.w}" data-a="sala" data-area="${z.id}" aria-label="${cap(z.n)}: ${pl(l.length, 'paciente')}"><span class="n">${l.length}</span><span class="dib">${ic(z.ic)}</span><b>${cap(z.c)}</b>${l.length ? caras(l, g ? 4 : 2) : ''}</button>`; }).join('')}</div>
+    <section class="panel otros">${ESPECIALES.map(z => { const l = especiales(z.id), q = l.filter(p => !p.historia_lista).length; return `<button class="fila" ${sen(z.id)} data-a="esp" data-k="${z.id}"><i>${ic(z.ic)}</i><span>${z.varios}${l.length ? `<small>${q ? `${q} ${z.no.toLowerCase()}` : 'Al día'}</small>` : ''}</span><b>${l.length}</b>${ic('der')}</button>`; }).join('')}</section>
     ${a.length ? `<section class="panel">${f('criticos', 'pulso', 'Críticos', 'cri')}${f('conpend', 'reloj', 'Con pendientes', 'vig')}${f('sinhist', 'archivo', 'Falta la historia', '')}${f('turno', 'tijera', 'Esperan turno quirúrgico', '')}</section>` : ''}
-    ${pacs().length ? `<h2 class="h">Apartados</h2><div class="apart">${APARTADOS.map(([k, t]) => { const c = pacs().filter(p => p.estado === k).length; return k === 'otro' && !c ? '' : `<button data-a="apartado" data-k="${k}" class="ap-${k} ${c ? '' : 'nada'}"><b>${c}</b><span>${cap(t)}</span></button>`; }).join('')}</div>` : `<div class="vacio">${ic('salas')}<b>Guardia sin pacientes</b>Toca el botón + para anotar el primero, o trae los que siguen de una guardia anterior.</div>`}
+    ${pacs().length ? `<h2 class="h">Apartados</h2><div class="apart">${APARTADOS.map(([k, t]) => { const c = pacs().filter(p => apDe(p) === k).length; return ['fugado','fallecido','otro'].includes(k) && !c ? '' : `<button data-a="apartado" data-k="${k}" class="ap-${k} ${c ? '' : 'nada'}"><b>${c}</b><span>${cap(t)}</span></button>`; }).join('')}</div>` : `<div class="vacio">${ic('salas')}<b>Guardia sin pacientes</b>Toca el botón + para anotar el primero, carga el reporte que te entregaron o trae los que siguen de una guardia anterior.</div>`}
+    ${nada ? '' : cargarBtn()}
     <button class="btn sua" data-a="traer">${ic('carpeta')}Traer de otra guardia</button>`;
 }
 /* Anillo: estudios listos sobre el total pedido */
 function anillo(p){ const l = ests(p.id); if (!l.length) return ''; const h = l.filter(e => e.estado === 'listo').length, c = 2 * Math.PI * 16; return `<span class="anillo ${h === l.length ? 'lleno' : ''}" aria-label="${h} de ${l.length} estudios listos"><svg viewBox="0 0 38 38"><circle cx="19" cy="19" r="16"/><circle class="av" cx="19" cy="19" r="16" stroke-dasharray="${c * h / l.length} ${c}"/></svg><b>${h}/${l.length}</b></span>`; }
 function tarjeta(p, conSala){
   const f = pends(p.id), nf = fotosDe(p.id).length, fuera = !enCama(p), z = areaDe(p.area), pn = planDe(p);
-  return `<button class="pac ${fuera ? 'fuera' : ''}" ${sen(p.area)} data-a="paciente" data-id="${p.id}"><span class="lug">${p.cama ? `<small>${/^\d+$/.test(p.cama) ? 'Cama' : ''}</small><b>${esc(p.cama)}</b>` : ic(z.ic)}</span><span class="cu"><b class="nom">${esc(p.nombre)}</b><span class="gris">${esc(quien(p).toLowerCase() || 'sin edad')}${conSala ? ', ' + cap(z.c).toLowerCase() : ''}</span><span class="dx">${esc(p.diagnostico || 'SIN DIAGNÓSTICO')}</span>
-    ${p.estado !== 'activo' ? `<span class="chico">${esc(situacion(p))}, ${fmtFH(p.estado === 'operado' ? p.operado_at : p.egreso_at)}</span>` : ''}${pn.length && !fuera ? `<span class="chico">Plan: ${esc(lista(pn.map(cap)))}</span>` : ''}${!fuera && f.length ? `<span class="falta">Falta: ${esc(lista(f.map(e => cap(e.descripcion))))}</span>` : ''}
+  return `<button class="pac ${fuera ? 'fuera' : ''}" ${sen(p.area)} data-a="paciente" data-id="${p.id}"><span class="lug">${p.cama ? `<small>${/^\d+$/.test(p.cama) ? 'Cama' : ''}</small><b>${esc(p.cama)}</b>` : ic(z.ic)}</span><span class="cu"><b class="nom">${esc(p.nombre)}</b><span class="gris">${esc(quien(p).toLowerCase() || 'sin edad')}${conSala ? ', ' + cap(z.c).toLowerCase() : ''}</span><span class="dx">${esc(dxCorto(p) || 'SIN DIAGNÓSTICO')}</span>
+    ${p.estado !== 'activo' ? `<span class="chico">${esc([situacion(p), fmtFH(p.estado === 'operado' ? p.operado_at : p.egreso_at)].filter(Boolean).join(', '))}</span>` : ''}${pn.length && !fuera ? `<span class="chico">Plan: ${esc(lista(pn.map(cap)))}</span>` : ''}${!fuera && f.length ? `<span class="falta">Falta: ${esc(lista(f.map(e => cap(e.descripcion))))}</span>` : ''}
     <span class="tags">${p.prioridad !== 'estable' && !fuera ? `<i class="${p.prioridad}">${cap(PRIORIDADES[p.prioridad])}</i>` : ''}${p.estado === 'operado' ? '<i class="op">Operado</i>' : ''}<i class="${p.historia_lista ? 'si' : 'no'}">${ic('archivo')}${p.historia_lista ? 'Historia lista' : 'Falta historia'}</i>${nf ? `<i>${ic('galeria')}${nf}</i>` : ''}</span></span>${fuera ? '' : anillo(p)}</button>`;
 }
 function vSala(v){ const l = activos().filter(p => p.area === v.area); return l.length ? l.map(p => tarjeta(p)).join('') : `<div class="vacio">${ic(areaDe(v.area).ic)}<b>Sin pacientes de cirugía</b>Toca el botón + para agregar uno en esta sala.</div>`; }
@@ -210,7 +216,7 @@ const FILTROS = { criticos:['Críticos', p => p.prioridad === 'critico'], sinhis
 function porSala(l, fn){ return AREAS.map(z => { const x = l.filter(p => p.area === z.id); return x.length ? `<h2 class="h sala" ${sen(z.id)}>${ic(z.ic)}${cap(z.n)}<span>${x.length}</span></h2>${x.map(fn).join('')}` : ''; }).join(''); }
 const nadie = t => `<div class="vacio">${ic('ok')}<b>Ninguno</b>${t}</div>`;
 function vFiltro(v){ const l = activos().filter(FILTROS[v.k][1]); return l.length ? porSala(l, p => tarjeta(p)) : nadie('No hay pacientes en esta lista.'); }
-function vApartado(v){ const l = pacs().filter(p => p.estado === v.k).sort(orden); return l.length ? (v.k === 'activo' || v.k === 'operado' ? porSala(l, p => tarjeta(p)) : l.map(p => tarjeta(p, true)).join('')) : nadie('Los pacientes llegan aquí al cambiar su situación en la ficha.'); }
+function vApartado(v){ const l = pacs().filter(p => apDe(p) === v.k).sort(orden); return l.length ? (v.k === 'activo' || v.k === 'operado' ? porSala(l, p => tarjeta(p)) : l.map(p => tarjeta(p, true)).join('')) : nadie('Los pacientes llegan aquí al cambiar su situación en la ficha.'); }
 
 /* ---------------- paciente ---------------- */
 function filaEst(e){
@@ -232,30 +238,31 @@ function vPaciente(v){
   const p = DB.get('pacientes', v.pid), z = areaDe(p.area), ft = fotosDe(p.id), nt = DB.de('notas', p.id).sort((a, b) => a.created_at < b.created_at ? 1 : -1), h = DB.de('actividad', p.id).sort((a, b) => a.created_at < b.created_at ? 1 : -1), t = v.t || 'datos';
   const cuerpo = { datos:pestDatos, fotos:pestFotos, notas:pestNotas, historial:() => `<section class="panel p"><div class="hist">${h.map(a => lineaHist(a)).join('')}</div></section>` }[t](p, ft, nt);
   return `<header class="ficha" ${sen(p.area)}><div class="top"><button class="red" data-a="atras" aria-label="Atrás">${ic('atras')}</button><span></span><button class="red" data-a="compartirPac" aria-label="Enviar resumen">${ic('compartir')}</button><button class="red" data-a="editar" aria-label="Editar datos">${ic('editar')}</button></div>
-      <h1>${esc(p.nombre)}</h1><p>${esc(cap(quien(p)) || 'Edad y sexo sin anotar')}</p><p class="dx">${esc(p.diagnostico || 'SIN DIAGNÓSTICO')}</p>
-      <button class="ubic" data-a="mover">${ic(z.ic)}<b>${esc(cap(lugar(p)))}</b><span>Mover</span></button>
-      <div class="seg" role="group" aria-label="Estado">${Object.entries(PRIORIDADES).map(([k, n]) => `<button class="${k} ${p.prioridad === k ? 'on' : ''}" data-a="prioridad" data-k="${k}">${cap(n)}</button>`).join('')}</div></header>
+      <h1>${esc(p.nombre)}</h1><p>${esc(cap(quien(p)) || 'Edad y sexo sin anotar')}</p><p class="dx">${esc(p.diagnostico || esEsp(p) && 'Motivo sin anotar' || 'SIN DIAGNÓSTICO')}</p>
+      <button class="ubic" data-a="mover">${ic(z.ic)}<b>${esc(cap(lugar(p)))}</b><span>${esEsp(p) ? 'Pasar a sala' : 'Mover'}</span></button>
+      ${esEsp(p) ? '<div style="height:26px"></div>' : `<div class="seg" role="group" aria-label="Estado">${Object.entries(PRIORIDADES).map(([k, n]) => `<button class="${k} ${p.prioridad === k ? 'on' : ''}" data-a="prioridad" data-k="${k}">${cap(n)}</button>`).join('')}</div>`}</header>
     <div class="rap"><button class="sf" data-a="fotoNueva">${ic('camMas')}Subir foto</button><button data-a="agregarEst" data-k="lab">${ic('tubo')}Estudio</button><button data-a="nota">${ic('hablar')}Nota</button><button data-a="plan">${ic('editar')}Plan</button></div>
     <div class="tabs">${[['datos','Datos'],['fotos','Fotos', ft.length],['notas','Notas', nt.length],['historial','Historial']].map(([k, n, c]) => `<button class="${t === k ? 'on' : ''}" data-a="pestP" data-k="${k}">${n}${c ? ` <b>${c}</b>` : ''}</button>`).join('')}</div>${cuerpo}`;
 }
 function pestDatos(p){
   const l = ests(p.id), ev = evolucion(p.id), pn = planDe(p);
   const sec = (k, i) => { const x = l.filter(e => e.tipo === k); if (!x.length && k !== 'lab' && k !== 'img') return ''; return `<section class="panel p"><h2>${ic(i)}<span>${cap(TIPOS[k])}</span><button class="mini" data-a="agregarEst" data-k="${k}">${ic('mas')}Agregar</button></h2>${x.map(filaEst).join('') || '<p class="gris">Nada anotado.</p>'}${k === 'lab' && ev.length ? `<p class="evo"><b>Evolución</b> ${ev.join(' · ')}</p>` : ''}</section>`; };
-  return `<button class="inter ${p.historia_lista ? 'on' : ''}" data-a="historia" role="switch" aria-checked="${p.historia_lista}">${ic('archivo')}<span><b>${p.historia_lista ? 'Historia lista' : 'Falta la historia'}</b><small>${p.historia_lista ? `${aut(p.historia_por)}, ${fmtFH(p.historia_at)}` : 'Toca cuando esté hecha'}</small></span><i></i></button>
-    <button class="btn sua" style="margin-top:8px" data-a="copiarHist">${ic('copiar')}Copiar datos para SurgyDocs</button>
+  const z = areaDe(p.area), E = esEsp(p), fh = E ? fotosDe(p.id) : [];
+  return `${fh.length ? `<div class="hojaG">${gridFotos(p, fh)}</div>` : ''}<button class="inter ${p.historia_lista ? 'on' : ''}" data-a="historia" role="switch" aria-checked="${p.historia_lista}">${ic('archivo')}<span><b>${E ? (p.historia_lista ? z.si : z.falta) : p.historia_lista ? 'Historia lista' : 'Falta la historia'}</b><small>${p.historia_lista ? `${aut(p.historia_por)}, ${fmtFH(p.historia_at)}` : 'Toca cuando esté hecha'}</small></span><i></i></button>
+    ${E ? '' : `<button class="btn sua" style="margin-top:8px" data-a="copiarHist">${ic('copiar')}Copiar datos para SurgyDocs</button>`}
     <section class="panel p"><h2><span>Plan</span><button class="mini" data-a="plan">${ic('editar')}Cambiar</button></h2>${pn.length ? `<div class="plan">${pn.map(x => `<span class="${x === TURNO ? 'turno' : ''}">${esc(cap(x))}</span>`).join('')}</div>` : '<p class="gris">Sin plan anotado.</p>'}
-      <button class="sit ap-${p.estado}" data-a="situacion"><span><small>Situación</small><b>${esc(p.estado === 'operado' ? 'Operado' : cap(situacion(p)))}</b>${p.estado === 'activo' ? '' : `<small>${p.cirugia && p.estado === 'operado' ? esc(p.cirugia) + ', ' : ''}${fmtFH(p.estado === 'operado' ? p.operado_at : p.egreso_at)}</small>`}</span>Cambiar</button></section>
+      ${E ? '' : `<button class="sit ap-${apDe(p)}" data-a="situacion"><span><small>Situación</small><b>${esc(p.estado === 'operado' ? 'Operado' : cap(situacion(p)))}</b>${p.estado === 'activo' ? '' : `<small>${esc([p.estado === 'operado' && p.cirugia, fmtFH(p.estado === 'operado' ? p.operado_at : p.egreso_at)].filter(Boolean).join(', '))}</small>`}</span>Cambiar</button>`}</section>
     ${sec('lab', 'tubo')}${sec('img', 'escaneo')}${sec('val', 'esteto')}${sec('otro', 'reloj')}
-    <section class="panel p"><h2><span>Ingreso</span></h2><dl>${[['Ingreso', fmtFH(p.ingreso)], [p.origen === 'recibido' ? 'Lo recibió' : 'Lo ingresó', persona(nombreDe(p.created_by))], ['Cédula', p.cedula], ['Teléfono', p.telefono], ['Antecedentes', p.antecedentes]].filter(x => x[1]).map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl></section>
+    <section class="panel p"><h2><span>Ingreso</span></h2><dl>${[[delReporte(p) ? 'Recibido' : 'Ingreso', fmtFH(p.ingreso)], [p.origen === 'recibido' ? 'Lo recibió' : 'Lo ingresó', persona(nombreDe(p.created_by))], ['Cédula', p.cedula], ['Teléfono', p.telefono], ['Antecedentes', p.antecedentes]].filter(x => x[1]).map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl></section>
     <button class="btn pel" data-a="borrarPac">${ic('borrar')}Eliminar paciente</button>`;
 }
 function pestFotos(p, ft){
-  const cats = ['RAYOS X','ECOSONOGRAMAS Y TAC','LABORATORIOS','OTRAS FOTOS'].map(c => [c, ft.filter(f => catFoto(f) === c)]).filter(x => x[1].length);
+  const cats = ['HOJA','RAYOS X','ECOSONOGRAMAS Y TAC','LABORATORIOS','OTRAS FOTOS'].map(c => [c, ft.filter(f => catFoto(f) === c)]).filter(x => x[1].length);
   return `<div class="dos"><button class="btn am" data-a="camara">${ic('camMas')}Tomar foto</button><button class="btn sua" data-a="galeria">${ic('galeria')}Galería</button></div>
     ${cats.map(([c, x]) => `<h2 class="h">${c === 'RAYOS X' ? 'Rayos X' : cap(c)}</h2>${gridFotos(p, x)}`).join('') || `<div class="vacio">${ic('galeria')}<b>Sin fotos</b>Rayos X, ecosonogramas o laboratorios. Cada foto sale con nombre, edad y fecha.</div>`}
     ${ft.length ? `<button class="btn" data-a="compartirFotos" data-id="${p.id}">${ic('compartir')}Enviar fotos</button>` : ''}`;
 }
-const pestNotas = (p, ft, nt) => `<button class="btn am" data-a="nota">${ic('mas')}Agregar nota</button>${nt.map(n => `<section class="panel p nota"><p>${esc(n.texto)}</p><small>${aut(n.autor_id)}, ${fmtFH(n.created_at)}</small>${n.autor_id === S.me.id ? `<button class="red" data-a="borrarNota" data-id="${n.id}" aria-label="Borrar nota">${ic('borrar')}</button>` : ''}</section>`).join('') || `<div class="vacio">${ic('hablar')}<b>Sin notas</b>Evolución, indicaciones o avisos para el equipo.</div>`}`;
+const pestNotas = (p, ft, nt) => `<button class="btn am" data-a="nota">${ic('mas')}Agregar nota</button>${nt.map(n => `<section class="panel p nota"><p>${esc(n.texto.replace(/^NOTA: /, ''))}</p>${esNotaRep(n) ? '<span class="tags" style="margin-top:0"><i>Sale en el reporte</i></span>' : ''}<small>${aut(n.autor_id)}, ${fmtFH(n.created_at)}</small>${n.autor_id === S.me.id ? `<button class="red" data-a="borrarNota" data-id="${n.id}" aria-label="Borrar nota">${ic('borrar')}</button>` : ''}</section>`).join('') || `<div class="vacio">${ic('hablar')}<b>Sin notas</b>Evolución, indicaciones o avisos para el equipo.</div>`}`;
 const lineaHist = (a, conP) => { const p = conP && DB.get('pacientes', a.paciente_id), e = p ? `button data-a="paciente" data-id="${p.id}"` : 'div'; return `<${e}><i class="ini">${esc(iniciales(nombreDe(a.autor_id)))}</i><span><b>${aut(a.autor_id)}</b> ${esc(a.accion)}${p ? `<span class="de">${esc(p.nombre)}</span>` : ''}<time>${fmtFH(a.created_at)}</time></span></${p ? 'button' : 'div'}>`; };
 const actGuardia = () => DB.m.actividad.filter(a => a.guardia_id === S.guardia).sort((a, b) => a.created_at < b.created_at ? 1 : -1);
 const novedades = () => { const v = LS.get('sg_leido:' + S.guardia, ''); return actGuardia().filter(a => a.autor_id !== S.me.id && a.created_at > v); };
@@ -275,13 +282,14 @@ function bloqueEst(est, tipos = ['lab','img','val']){
     ${listos.length ? `<span class="f">Valores (opcional)</span>${listos.map(([d, e]) => `<div style="margin-bottom:12px"><b class="chico">${esc(d)}</b>${inputsVal(d, e.valores, d) || `<input class="i" data-res="${esc(d)}" placeholder="RESULTADO" value="${esc(e.resultado || '')}">`}</div>`).join('')}` : ''}`;
 }
 function vForm(){
-  const f = S.f, ch = (k, op) => `<div class="chips">${op.map(([v, t, c]) => `<button class="chip ${c || ''} ${f[k] === v ? 'on' : ''}" data-a="setF" data-k="${k}" data-v="${v}">${t}</button>`).join('')}</div>`, z = areaDe(f.area);
+  const f = S.f; if (esEsp(f)) return vFormEsp(f);
+  const ch = (k, op) => `<div class="chips">${op.map(([v, t, c]) => `<button class="chip ${c || ''} ${f[k] === v ? 'on' : ''}" data-a="setF" data-k="${k}" data-v="${v}">${t}</button>`).join('')}</div>`, z = areaDe(f.area);
   return `${f.id ? '' : ch('origen', [['nuevo','Ingreso nuevo'],['recibido','Lo recibí']]) + `<button class="btn ${f.trauma ? 'am' : 'sua'}" data-a="trauma">${f.trauma ? ic('ok') : ''}Politraumatizado${f.trauma ? '' : ': pedir 2 hematologías y Rx'}</button>`}
     <label class="f" for="f-n">Nombre y apellido</label><input class="i" id="f-n" data-f="nombre" autocomplete="off" placeholder="Vacío = sin identificar" value="${esc(f.nombre)}">
     <div class="tres" style="align-items:end"><div><label class="f" for="f-e">Edad</label><input class="i" id="f-e" data-f="edad" inputmode="numeric" maxlength="3" value="${esc(f.edad)}"></div><div>${ch('sexo', [['M','Masculino'],['F','Femenino']])}</div></div>
     <span class="f">¿En qué sala está?</span>${ch('area', AREAS.map(a => [a.id, cap(a.c)]))}
     <label class="f" for="f-c">Cama${z.camas ? ` (1 a ${z.camas})` : ''}</label><input class="i" id="f-c" data-f="cama" autocomplete="off" value="${esc(f.cama)}">
-    <label class="f" for="f-d">Diagnóstico o sospecha</label><textarea class="i" id="f-d" data-f="diagnostico">${esc(f.diagnostico)}</textarea>
+    <label class="f" for="f-d">Diagnósticos (uno por línea)</label><textarea class="i" id="f-d" data-f="diagnostico">${esc(f.diagnostico)}</textarea>
     <div class="chips fila" style="margin-top:8px">${DIAGNOSTICOS.map(d => `<button class="chip" data-a="dx" data-d="${esc(d)}">${cap(d)}</button>`).join('')}</div>
     ${f.id ? '' : `<span class="f">Plan</span>${chipsPlan(f.plan)}`}
     <span class="f">Estado</span>${ch('prioridad', Object.entries(PRIORIDADES).map(([k, t]) => [k, cap(t), k]))}
@@ -302,20 +310,25 @@ function insertarEst(p, est){
   if (de('pendiente').length) log(p, 'dejó pendiente: ' + lista(de('pendiente')));
   if (de('listo').length) log(p, 'anotó listo: ' + lista(de('listo')));
 }
-function guardarForm(otro){
+async function guardarForm(otro){
   const f = S.f; if (!f.area) throw new ErrApp('Elige en qué sala está');
   const edad = String(f.edad).trim() === '' ? null : parseInt(f.edad, 10); if (edad != null && !(edad >= 0 && edad <= 130)) throw new ErrApp('Revisa la edad');
   const d = new Date(f.ingreso), x = { nombre:U(f.nombre) || 'Sin identificar', edad, sexo:f.sexo || null, cedula:U(f.cedula) || null, telefono:U(f.telefono) || null, diagnostico:U(f.diagnostico) || null, antecedentes:U(f.antecedentes) || null,
     area:f.area, cama:U(f.cama) || null, prioridad:f.prioridad, trauma:f.trauma, origen:f.origen, ingreso:isNaN(d) ? new Date().toISOString() : d.toISOString() };
   if (f.id){
-    const a = DB.get('pacientes', f.id), N = { nombre:'NOMBRE', edad:'EDAD', sexo:'SEXO', cedula:'CÉDULA', telefono:'TELÉFONO', diagnostico:'DIAGNÓSTICO', antecedentes:'ANTECEDENTES', area:'SALA', cama:'CAMA', prioridad:'ESTADO', ingreso:'INGRESO' };
+    const a = DB.get('pacientes', f.id), N = { nombre:'NOMBRE', edad:'EDAD', sexo:'SEXO', cedula:'CÉDULA', telefono:'TELÉFONO', diagnostico:'DIAGNÓSTICO', antecedentes:'ANTECEDENTES', area:'SALA', cama:esEsp(x) ? 'SERVICIO' : 'CAMA', prioridad:'ESTADO', ingreso:'INGRESO' };
     const c = Object.keys(N).filter(k => k === 'ingreso' ? Math.abs(new Date(a.ingreso) - new Date(x.ingreso)) > 6e4 : String(a[k] == null ? '' : a[k]) !== String(x[k] == null ? '' : x[k]));
     if (c.length){ DB.update('pacientes', f.id, Object.fromEntries(c.map(k => [k, x[k]])));
-      log(a, 'actualizó ' + lista(c.map(k => N[k] + (['nombre','diagnostico','cama'].includes(k) && x[k] ? `: ${x[k]}` : k === 'edad' && x.edad != null ? `: ${x.edad}` : k === 'area' ? `: ${areaDe(x.area).n}` : k === 'prioridad' ? `: ${PRIORIDADES[x.prioridad]}` : '')))); }
+      log(a, 'actualizó ' + lista(c.map(k => N[k] + (['nombre','diagnostico','cama'].includes(k) && x[k] ? `: ${x[k].replace(/\n/g, ', ')}` : k === 'edad' && x.edad != null ? `: ${x.edad}` : k === 'area' ? `: ${areaDe(x.area).n}` : k === 'prioridad' ? `: ${PRIORIDADES[x.prioridad]}` : '')))); }
     S.f = null; atras(); toast('Datos guardados'); return;
   }
+  if (esEsp(x)){
+    if (!U(f.nombre) && !(f.hojas || []).length) throw new ErrApp('Escribe el nombre o toma la foto de la hoja');
+    const p = DB.insert('pacientes', { guardia_id:S.guardia, historia_lista:false, estado:'activo', plan:[], ...x }); log(p, `${x.area === 'inter' ? 'recibió interconsulta' : 'anotó cura foránea'} de ${p.nombre}${p.cama ? `, ${p.cama}` : ''}`);
+    await guardarHojas(p, f.hojas); S.f = null; atras(); toast(`${p.nombre}: guardado`); return;
+  }
   const p = DB.insert('pacientes', { guardia_id:S.guardia, historia_lista:false, estado:'activo', plan:f.plan, ...x });
-  log(p, `${x.origen === 'recibido' ? 'recibió' : 'ingresó'} a ${p.nombre}${p.diagnostico ? (p.diagnostico === 'POLITRAUMATIZADO' ? ', ' : ' con ') + p.diagnostico + ',' : ''} en ${lugar(p)}`);
+  log(p, `${x.origen === 'recibido' ? 'recibió' : 'ingresó'} a ${p.nombre}${p.diagnostico ? (p.diagnostico === 'POLITRAUMATIZADO' ? ', ' : ' con ') + dxCorto(p) + ',' : ''} en ${lugar(p)}`);
   if (f.plan.length) log(p, 'plan: ' + lista(f.plan));
   insertarEst(p, f.est);
   if (otro){ S.f = { ...nuevoForm(), origen:f.origen }; pintar(); scrollTo(0, 0); $('#f-n').focus(); }
@@ -325,10 +338,10 @@ function guardarForm(otro){
 
 /* ---------------- pendientes ---------------- */
 function vPendientes(){
-  const l = activos(), sinH = l.filter(p => !p.historia_lista), con = l.filter(p => pends(p.id).length);
-  if (!sinH.length && !con.length) return `<div class="vacio">${ic('ok')}<b>Todo al día</b>No hay pendientes ni historias por hacer.</div>`;
+  const l = activos(), sinH = l.filter(p => !p.historia_lista), con = l.filter(p => pends(p.id).length), esp = especiales().filter(p => !p.historia_lista);
+  if (!sinH.length && !con.length && !esp.length) return `<div class="vacio">${ic('ok')}<b>Todo al día</b>No hay pendientes ni historias por hacer.</div>`;
   const cabP = p => `<button class="quien" ${sen(p.area)} data-a="paciente" data-id="${p.id}"><i>${ic(areaDe(p.area).ic)}</i><span><b>${esc(p.nombre)}</b><small>${esc(cap(lugar(p)))}</small></span>${ic('der')}</button>`;
-  return con.map(p => `<section class="panel p">${cabP(p)}${pends(p.id).map(filaEst).join('')}</section>`).join('') + (sinH.length ? `<h2 class="h">Historias por hacer</h2><section class="panel p">${sinH.map(p => `<div class="est"><button class="ck" data-a="historia" data-id="${p.id}" aria-label="Historia lista de ${esc(p.nombre)}"><i></i></button><button class="cu" data-a="paciente" data-id="${p.id}"><b>${esc(p.nombre)}</b><small>${esc(cap(lugar(p)))}</small></button></div>`).join('')}</section>` : '');
+  return ESPECIALES.map(z => { const x = esp.filter(p => p.area === z.id); return x.length ? `<h2 class="h" style="margin-top:0">${z.varios} ${z.no.toLowerCase()}</h2>${x.map(tarjetaEsp).join('')}<div style="height:18px"></div>` : ''; }).join('') + con.map(p => `<section class="panel p">${cabP(p)}${pends(p.id).map(filaEst).join('')}</section>`).join('') + (sinH.length ? `<h2 class="h">Historias por hacer</h2><section class="panel p">${sinH.map(p => `<div class="est"><button class="ck" data-a="historia" data-id="${p.id}" aria-label="Historia lista de ${esc(p.nombre)}"><i></i></button><button class="cu" data-a="paciente" data-id="${p.id}"><b>${esc(p.nombre)}</b><small>${esc(cap(lugar(p)))}</small></button></div>`).join('')}</section>` : '');
 }
 
 /* ---------------- entrega ---------------- */
@@ -336,22 +349,22 @@ function resumenPac(p, n){
   const l = ests(p.id), li = l.filter(e => e.estado === 'listo'), pe = l.filter(e => e.estado === 'pendiente'), nt = DB.de('notas', p.id).sort((a, b) => a.created_at < b.created_at ? -1 : 1), t = k => li.filter(e => e.tipo === k).map(e => e.descripcion + (valsTxt(e) ? ` (${valsTxt(e)})` : ''));
   const ft = [...new Set(fotosDe(p.id).map(f => f.estudio))], ev = evolucion(p.id);
   return [`*${n ? n + '. ' : ''}${p.nombre}*${p.edad != null ? `, ${p.edad} AÑOS` : ''}${p.cama ? `, ${camaTxt(p)}` : ''}${p.prioridad !== 'estable' ? ` — ${PRIORIDADES[p.prioridad]}` : ''}`,
-    `IDX: ${p.diagnostico || 'SIN DIAGNÓSTICO'}`, `INGRESO: ${fmtFH(p.ingreso)}`, p.estado === 'operado' && `*${situacion(p)}* (${fmtFH(p.operado_at)})`, p.antecedentes && `ANTECEDENTES: ${p.antecedentes}`, t('lab').length && `LABORATORIOS: ${lista(t('lab'))}`, ev.length && `EVOLUCIÓN: ${ev.join(' · ')}`, t('img').length && `IMÁGENES: ${lista(t('img'))}`,
-    t('val').length && lista(t('val')), t('otro').length && `HECHO: ${lista(t('otro'))}`, planDe(p).length && `PLAN: ${lista(planDe(p))}`, pe.length && `*PENDIENTE:* ${lista(pe.map(e => e.descripcion + (e.hora ? ` (${fmtHora(e.hora)})` : '')))}`, `HISTORIA: ${p.historia_lista ? 'LISTA' : 'PENDIENTE'}`,
+    `${esEsp(p) ? 'MOTIVO' : 'IDX'}: ${dxLineas(p).length > 1 && !dxLineas(p).some(x => conNumero.test(x)) ? dxCorto(p) : dxLineas(p).join('\n') || (esEsp(p) ? 'SIN ANOTAR' : 'SIN DIAGNÓSTICO')}`, `${esEsp(p) ? 'RECIBIDA' : delReporte(p) ? 'RECIBIDO' : 'INGRESO'}: ${fmtFH(p.ingreso)}`, p.estado === 'operado' && `*${situacion(p)}*${p.operado_at ? ` (${fmtFH(p.operado_at)})` : ''}`, p.antecedentes && `ANTECEDENTES: ${p.antecedentes}`, t('lab').length && `LABORATORIOS: ${lista(t('lab'))}`, ev.length && `EVOLUCIÓN: ${ev.join(' · ')}`, t('img').length && `IMÁGENES: ${lista(t('img'))}`,
+    t('val').length && lista(t('val')), t('otro').length && `HECHO: ${lista(t('otro'))}`, planDe(p).length && `PLAN: ${lista(planDe(p))}`, pe.length && `*PENDIENTE:* ${lista(pe.map(e => e.descripcion + (e.hora ? ` (${fmtHora(e.hora)})` : '')))}`, esEsp(p) ? U(p.historia_lista ? areaDe(p.area).si : areaDe(p.area).no) : `HISTORIA: ${p.historia_lista ? 'LISTA' : 'PENDIENTE'}`,
     ft.length && `FOTOS: ${lista(ft)}`, nt.length && `NOTAS: ${nt.map(x => x.texto).join(' / ')}`].filter(Boolean).join('\n');
 }
 function textoEntrega(){
   const g = G(), l = activos(); let n = 0;
-  const fuera = APARTADOS.slice(2).map(([k, t]) => { const x = pacs().filter(p => p.estado === k); return x.length ? `*${t} (${x.length})*\n${x.map(p => `${p.nombre}: ${p.diagnostico || 'SIN DIAGNÓSTICO'}${k === 'otro' ? `, ${situacion(p)}` : ''}`).join('\n')}` : ''; });
-  return `*ENTREGA DE GUARDIA, CIRUGÍA GENERAL*\n${tituloG(g.fecha)} (${rangoG(g.fecha)})\n${pl(l.length, 'PACIENTE')}\n\n` + AREAS.map(z => { const x = l.filter(p => p.area === z.id); return x.length ? `*${z.n} (${x.length})*\n\n${x.map(p => resumenPac(p, ++n)).join('\n\n')}` : ''; }).concat(fuera).filter(Boolean).join('\n\n');
+  const fuera = APARTADOS.slice(2).map(([k, t]) => { const x = pacs().filter(p => apDe(p) === k); return x.length ? `*${t} (${x.length})*\n${x.map(p => `${p.nombre}: ${dxCorto(p) || 'SIN DIAGNÓSTICO'}${k === 'otro' ? `, ${situacion(p)}` : ''}`).join('\n')}` : ''; });
+  return `*ENTREGA DE GUARDIA, CIRUGÍA GENERAL*\n${tituloG(g.fecha)} (${rangoG(g.fecha)})\n${pl(l.length, 'PACIENTE')}\n\n` + AREAS.map(z => { const x = l.filter(p => p.area === z.id); return x.length ? `*${z.n} (${x.length})*\n\n${x.map(p => resumenPac(p, ++n)).join('\n\n')}` : ''; }).concat(fuera, ESPECIALES.map(z => { const x = especiales(z.id); return x.length ? `*${U(z.varios)} (${x.length})*\n${x.map(p => `${p.nombre}${p.edad != null ? `, ${p.edad} AÑOS` : ''}${p.cama ? ` (${p.cama})` : ''}: ${U(p.historia_lista ? z.si : z.no)}`).join('\n')}` : ''; })).filter(Boolean).join('\n\n');
 }
 function vEntrega(){
-  const g = G(), l = activos();
-  if (!l.length) return `<div class="vacio">${ic('entrega')}<b>Nada que entregar</b>No hay pacientes activos en esta guardia.</div>`;
+  const g = G(), l = activos(), rep = `<button class="btn am rpt" data-a="reporte">${ic('archivo')}<span>Reporte de la emergencia<small>Se arma solo, listo para enviar</small></span>${ic('der')}</button>`;
+  if (!l.length) return rep + `<div class="vacio">${ic('entrega')}<b>Nada que entregar</b>No hay pacientes activos en esta guardia.</div>`;
   const falta = l.filter(p => !p.historia_lista).length, np = l.reduce((n, p) => n + pends(p.id).length, 0);
-  return `<section class="resu"><b>${l.length}</b><span>${l.length === 1 ? 'paciente' : 'pacientes'} para entregar</span><p>${falta || np ? `Quedan ${pl(np, 'pendiente')} y ${pl(falta, 'historia')} por hacer.` : 'Sin pendientes y con todas las historias listas.'}</p>
-      <button class="btn am" data-a="enviarEntrega">${ic('compartir')}Enviar resumen de la guardia</button><button class="btn tr" data-a="copiarEntrega">${ic('copiar')}Copiar texto</button></section>
-    ${porSala(l, p => { const nf = fotosDe(p.id).length; return `<div class="op"><button class="cu" data-a="paciente" data-id="${p.id}"><b>${esc(p.nombre)}</b><small>${esc(p.diagnostico || '')}</small></button>${nf ? `<button class="mini" data-a="compartirFotos" data-id="${p.id}">${ic('compartir')}${pl(nf, 'foto')}</button>` : '<small class="gris">Sin fotos</small>'}</div>`; })}
+  return rep + `<section class="resu"><b>${l.length}</b><span>${l.length === 1 ? 'paciente' : 'pacientes'} para entregar</span><p>${falta || np ? `Quedan ${pl(np, 'pendiente')} y ${pl(falta, 'historia')} por hacer.` : 'Sin pendientes y con todas las historias listas.'}</p>
+      <button class="btn tr" data-a="enviarEntrega">${ic('compartir')}Enviar resumen de la guardia</button><button class="btn tr" data-a="copiarEntrega">${ic('copiar')}Copiar texto</button></section>
+    ${porSala(l, p => { const nf = fotosDe(p.id).length; return `<div class="op"><button class="cu" data-a="paciente" data-id="${p.id}"><b>${esc(p.nombre)}</b><small>${esc(dxCorto(p))}</small></button>${nf ? `<button class="mini" data-a="compartirFotos" data-id="${p.id}">${ic('compartir')}${pl(nf, 'foto')}</button>` : '<small class="gris">Sin fotos</small>'}</div>`; })}
     <button class="btn ${g.entregada_at ? 'sua' : ''}" style="margin-top:24px" data-a="entregada">${g.entregada_at ? `Entregada ${fmtFH(g.entregada_at)}. Toca para reabrir` : `${ic('ok')}Marcar guardia como entregada`}</button>`;
 }
 
@@ -393,7 +406,7 @@ function hojaAgregar(k){
 }
 function hojaMover(){
   const p = DB.get('pacientes', vista().pid), m = S.mv || (S.mv = { area:p.area, cama:p.cama || '' }), z = areaDe(m.area);
-  hoja(`<h3>Mover a ${esc(p.nombre)}</h3>${AREAS.map(a => `<button class="op sal ${a.id === m.area ? 'on' : ''}" ${sen(a.id)} data-a="mvArea" data-v="${a.id}">${ic(a.ic)}<span>${cap(a.n)}</span>${a.id === p.area ? '<small>Está aquí</small>' : ''}</button>`).join('')}
+  hoja(`<h3>${esEsp(p) ? `${esc(p.nombre)} pasa a cirugía` : `Mover a ${esc(p.nombre)}`}</h3>${esEsp(p) ? '<p class="chico gris">Sale de esta lista y queda como paciente de la emergencia.</p>' : ''}${AREAS.map(a => `<button class="op sal ${a.id === m.area ? 'on' : ''}" ${sen(a.id)} data-a="mvArea" data-v="${a.id}">${ic(a.ic)}<span>${cap(a.n)}</span>${a.id === p.area ? '<small>Está aquí</small>' : ''}</button>`).join('')}
     <label class="f" for="mv-c">Cama${z.camas ? ` (1 a ${z.camas})` : ''}</label><input class="i" id="mv-c" value="${esc(m.cama)}"><button class="btn am" data-a="guardarMv">Guardar ubicación</button>`);
 }
 function hojaPlan(){ const o = valor('pn-o'); hoja(`<h3>Plan</h3><div style="margin-top:14px">${chipsPlan(S.pn)}</div><label class="f" for="pn-o">Otro</label><input class="i" id="pn-o" value="${esc(o)}"><button class="btn am" data-a="guardarPlan">Guardar plan</button>`); }
@@ -406,8 +419,8 @@ function hojaOperado(){
 function cambiarSit(x){ const p = P(), de = lugar(p), antes = p.estado; DB.update('pacientes', p.id, x); log(p, x.estado === 'activo' ? 'lo volvió a "se mantienen"' : `${antes === x.estado ? 'corrigió' : 'marcó'}: ${situacion(p)}${x.estado === 'operado' ? `, ${fmtFH(p.operado_at)}` : ''}${lugar(p) !== de ? `. Ahora en ${lugar(p)}` : ''}`); S.op = null; cerrarHoja(); repintar(); toast(cap(situacion(p))); }
 /* Traer un paciente que sigue ingresado: copia la ficha con sus estudios y placas; la carpeta anterior no cambia */
 function hojaTraer(){
-  const ya = new Set(pacs().map(p => norm(p.nombre) + '|' + (p.cedula || ''))), gs = guardiasGrupo().filter(g => g.id !== S.guardia).slice(0, 12);
-  const h = gs.map(g => { const l = pacs(g.id).filter(p => p.nombre === 'Sin identificar' || !ya.has(norm(p.nombre) + '|' + (p.cedula || ''))).sort(orden); return l.length ? `<h2 class="h">${cap(tituloG(g.fecha))}</h2>${l.map(p => `<button class="op" data-a="traerPac" data-id="${p.id}"><span>${esc(p.nombre)}<small>${esc(p.diagnostico || '')}, ${esc(cap(areaDe(p.area).c))}</small></span>Traer</button>`).join('')}` : ''; }).join('');
+  const ya = new Set(pacs().concat(especiales()).map(p => norm(p.nombre) + '|' + (p.cedula || ''))), gs = guardiasGrupo().filter(g => g.id !== S.guardia).slice(0, 12);
+  const h = gs.map(g => { const l = pacs(g.id).concat(especiales(null, g.id).filter(p => !p.historia_lista)).filter(p => p.nombre === 'Sin identificar' || !ya.has(norm(p.nombre) + '|' + (p.cedula || ''))).sort(orden); return l.length ? `<h2 class="h">${cap(tituloG(g.fecha))}</h2>${l.map(p => `<button class="op" data-a="traerPac" data-id="${p.id}"><span>${esc(p.nombre)}<small>${esc([dxCorto(p), cap(areaDe(p.area).c)].filter(Boolean).join(', '))}</small></span>Traer</button>`).join('')}` : ''; }).join('');
   hoja(`<h3>Traer de otra guardia</h3><p class="chico gris" style="margin-top:6px">Se copia con sus laboratorios y fotos. La carpeta anterior queda igual.</p>${h || '<div class="vacio"><b>No hay pacientes para traer</b></div>'}`);
 }
 function traerPac(id){
@@ -423,6 +436,11 @@ function traerPac(id){
 function pedirFotos(pid, est, camara){ S.pf = { pid, est }; const i = $(camara ? '#cam' : '#gal'); i.value = ''; i.click(); }
 async function recibirFotos(files){
   const c = S.pf; S.pf = null; if (!c || !files.length) return;
+  if (c.pid === 'form'){   // hoja de interconsulta: se guarda junto con el paciente
+    const l = []; for (const f of files) if (!f.type || /^image\//.test(f.type)){ const blob = await reducir(f); l.push({ blob, url:URL.createObjectURL(blob) }); }
+    try{ if (window.Android && Android.limpiarCamara) Android.limpiarCamara(); }catch(e){}
+    if (!l.length) throw new ErrApp('Ese archivo no es una foto'); if (S.f){ S.f.hojas = (S.f.hojas || []).concat(l); S.f.toco = true; repForm(); } return;
+  }
   const items = []; for (const f of files){ if (f.type && !/^image\//.test(f.type)) continue; const base = await reducir(f, 4000, 0.95); items.push({ base, url0:URL.createObjectURL(base), estudio:c.est ? c.est.descripcion : '' }); }
   try{ if (window.Android && Android.limpiarCamara) Android.limpiarCamara(); }catch(e){}
   if (!items.length) throw new ErrApp('Ese archivo no es una foto');
@@ -564,24 +582,29 @@ const A = {
   traer:hojaTraer, traerPac:e => { const p = traerPac(e.dataset.id); pintar(); hojaTraer(); toast(`${p.nombre}: ya está en esta guardia`); },
   /* salas y pacientes */
   sala:e => ir('sala', { area:e.dataset.area }), filtro:e => ir('filtro', { k:e.dataset.k, t:FILTROS[e.dataset.k][0] }), apartado:e => ir('apartado', { k:e.dataset.k, t:cap(APARTADOS.find(x => x[0] === e.dataset.k)[1]) }), paciente:e => ir('paciente', { pid:e.dataset.id }),
-  nuevo:() => { if (!S.guardia) throw new ErrApp('Abre primero la guardia'); S.f = nuevoForm(vista().area); ir('form'); },
+  nuevo:() => { if (!S.guardia) throw new ErrApp('Abre primero la guardia'); S.f = nuevoForm(vista().area || vista().k && vista().v === 'esp' && vista().k); ir('form'); },
+  esp:e => ir('esp', { k:e.dataset.k }), nuevoEsp:e => { S.f = nuevoForm(e.dataset.k); ir('form'); },
+  hojaCam:() => pedirFotos('form', null, true), hojaGal:() => pedirFotos('form', null, false), hojaQuitar:e => { const [h] = S.f.hojas.splice(+e.dataset.n, 1); URL.revokeObjectURL(h.url); repForm(); },
+  /* reporte */
+  reporte:() => { S.rep = {}; ir('reporte'); }, repOp:e => { const k = e.dataset.k; R.guardar({ [k]:!R.prefs()[k] }); S.rep = { eq:S.rep.eq, tipo:S.rep.tipo }; repForm(); }, repTipo:e => { S.rep = { eq:S.rep.eq, tipo:e.dataset.k }; repForm(); }, repMio:() => { R.guardar({ ent:null }); S.rep = { eq:true, tipo:S.rep.tipo }; repForm(); }, repArmar:() => { S.rep = { tipo:S.rep.tipo }; repForm(); toast('Reporte al día'); },
+  repEd:() => { S.rep.ed = !S.rep.ed; repForm(); }, repEnviar:() => compartirTexto(S.rep.txt), repCopiar:() => copiar(S.rep.txt, 'Reporte copiado'),
   pestP:e => { vista().t = e.dataset.k; const y = scrollY; pintar(); scrollTo(0, y); },
   editar:() => { const p = P(); S.f = { ...nuevoForm(), ...Object.fromEntries(Object.entries(p).map(([k, v]) => [k, v == null ? '' : v])), ingreso:paraInput(p.ingreso) }; ir('form', { id:p.id }); },
   setF:e => { const f = S.f, { k, v } = e.dataset; f[k] = k === 'sexo' && f[k] === v ? '' : v; f.toco = true; repForm(); },
-  dx:e => { const f = S.f, d = e.dataset.d; f.diagnostico = f.diagnostico.trim() ? f.diagnostico.trim() + ' + ' + d : d; f.toco = true; repForm(); },
+  dx:e => { const f = S.f, d = e.dataset.d; f.diagnostico = f.diagnostico.trim() ? f.diagnostico.trim() + '\n' + d : d; f.toco = true; repForm(); },
   trauma:() => { const f = S.f; f.trauma = !f.trauma; f.toco = true; if (f.trauma){ TRAUMA.forEach(([t, d]) => { if (!f.est[d]) f.est[d] = { tipo:t, estado:'pendiente' }; }); if (!f.diagnostico.trim()) f.diagnostico = 'POLITRAUMATIZADO'; if (f.prioridad === 'estable') f.prioridad = 'vigilar'; } else { TRAUMA.forEach(([, d]) => { if (f.est[d] && f.est[d].estado === 'pendiente') delete f.est[d]; }); if (f.diagnostico === 'POLITRAUMATIZADO') f.diagnostico = ''; } repForm(); },
   otrasRx:() => { S.otrasRx = true; vista().v === 'form' ? repForm() : hojaAgregar(); },
   ciclo:e => { const { d, t } = e.dataset; if (vista().v === 'form'){ cicloEst(S.f.est, d, t); S.f.toco = true; repForm(); } else { cicloEst(S.ag.est, d, t); hojaAgregar(); } },
   guardar:e => guardarForm(!!e.dataset.otro),
   prioridad:e => { const p = P(), k = e.dataset.k; if (p.prioridad === k) return; DB.update('pacientes', p.id, { prioridad:k }); log(p, 'cambió estado a ' + PRIORIDADES[k]); repintar(); },
-  historia:e => { const p = e.dataset.id ? DB.get('pacientes', e.dataset.id) : P(), v = !p.historia_lista; DB.update('pacientes', p.id, { historia_lista:v, historia_por:v ? S.me.id : null, historia_at:v ? new Date().toISOString() : null }); log(p, v ? 'marcó la historia lista' : 'marcó la historia como pendiente'); repintar(); toast(v ? 'Historia lista' : 'Historia pendiente'); },
+  historia:e => { const p = e.dataset.id ? DB.get('pacientes', e.dataset.id) : P(), v = !p.historia_lista; DB.update('pacientes', p.id, { historia_lista:v, historia_por:v ? S.me.id : null, historia_at:v ? new Date().toISOString() : null }); const z = areaDe(p.area), E = esEsp(p); log(p, E ? `marcó la ${z.n.toLowerCase()}: ${(v ? z.si : z.no).toLowerCase()}` : v ? 'marcó la historia lista' : 'marcó la historia como pendiente'); repintar(); toast(E ? (v ? z.si : z.no) : v ? 'Historia lista' : 'Historia pendiente'); },
   copiarHist:() => { const p = P(); return copiar([`NOMBRE: ${p.nombre}`, p.cedula && `CÉDULA: ${p.cedula}`, p.edad != null && `EDAD: ${p.edad} AÑOS`, p.telefono && `TELÉFONO: ${p.telefono}`].filter(Boolean).join('\n') + '\n' + resumenPac(p).split('\n').slice(1).filter(x => !/^(HISTORIA|FOTOS):/.test(x)).join('\n').replace(/\*/g, ''), 'DATOS COPIADOS: PÉGALOS EN SURGYDOCS'); },
   mover:() => { S.mv = null; hojaMover(); }, mvArea:e => { S.mv = { area:e.dataset.v, cama:e.dataset.v === P().area ? P().cama || '' : '' }; hojaMover(); },
-  guardarMv:() => { const p = P(), de = lugar(p), x = { area:S.mv.area, cama:U(valor('mv-c')) || null }; if (x.area !== p.area || x.cama !== p.cama){ DB.update('pacientes', p.id, x); log(p, `movió de ${de} a ${lugar(p)}`); toast(`Ahora en ${lugar(p).toLowerCase()}`); } cerrarHoja(); repintar(); },
+  guardarMv:() => { const p = P(), de = lugar(p), x = { area:S.mv.area, cama:U(valor('mv-c')) || null }; if (esEsp(p) && !esEsp(x)) Object.assign(x, { historia_lista:false, historia_por:null, historia_at:null }); if (x.area !== p.area || x.cama !== p.cama){ DB.update('pacientes', p.id, x); log(p, `movió de ${de} a ${lugar(p)}`); toast(`Ahora en ${lugar(p).toLowerCase()}`); } cerrarHoja(); repintar(); },
   plan:() => { S.pn = [...planDe(P())]; hojaPlan(); }, cicloPlan:e => { const f = vista().v === 'form', l = f ? S.f.plan : S.pn, d = e.dataset.d, i = l.indexOf(d); i < 0 ? l.push(d) : l.splice(i, 1); if (f){ S.f.toco = true; repForm(); } else hojaPlan(); },
   guardarPlan:() => { const p = P(), o = U(valor('pn-o')); if (o && !S.pn.includes(o)) S.pn.push(o); if (JSON.stringify(S.pn) !== JSON.stringify(planDe(p))){ DB.update('pacientes', p.id, { plan:S.pn }); log(p, S.pn.length ? 'plan: ' + lista(S.pn) : 'quitó el plan'); } cerrarHoja(); repintar(); },
-  situacion:() => { const p = P(); hoja(`<h3>Situación de ${esc(p.nombre)}</h3><p class="chico gris" style="margin-top:6px">Pasa a su apartado con sus laboratorios, fotos e historial.</p>${APARTADOS.slice(0, 4).map(([k, , t]) => `<button class="op ${p.estado === k ? 'on' : ''}" data-a="situar" data-k="${k}"><i class="pto ap-${k}"></i><span>${cap(t)}</span></button>`).join('')}<div class="sub">Traslado u otro</div>${DESTINOS.map(d => `<button class="op ${p.estado === 'otro' && p.destino === d ? 'on' : ''}" data-a="situar" data-k="otro" data-d="${d}"><span>${cap(d)}</span></button>`).join('')}`); },
-  situar:e => { const { k, d } = e.dataset; if (k === 'operado') return hojaOperado(); cambiarSit({ estado:k, destino:d || null, egreso_at:k === 'activo' ? null : new Date().toISOString() }); },
+  situacion:() => { const p = P(); hoja(`<h3>Situación de ${esc(p.nombre)}</h3><p class="chico gris" style="margin-top:6px">Pasa a su apartado con sus laboratorios, fotos e historial.</p>${APARTADOS.slice(0, 6).map(([k, , t]) => `<button class="op ${apDe(p) === k ? 'on' : ''}" data-a="situar" data-k="${k}"><i class="pto ap-${k}"></i><span>${cap(t)}</span></button>`).join('')}<div class="sub">Traslado u otro</div>${DESTINOS.map(d => `<button class="op ${p.estado === 'otro' && p.destino === d ? 'on' : ''}" data-a="situar" data-k="otro" data-d="${d}"><span>${cap(d)}</span></button>`).join('')}`); },
+  situar:e => { const { k, d } = e.dataset; if (k === 'operado') return hojaOperado(); cambiarSit({ estado:DEST_AP[k] ? 'otro' : k, destino:DEST_AP[k] || d || null, egreso_at:k === 'activo' ? null : new Date().toISOString() }); },
   opCir:e => { $('#op-c').value = e.dataset.d; }, opSala:e => { S.op = e.dataset.v; const c = valor('op-c'), f = valor('op-f'), b = valor('op-b'); hojaOperado(); $('#op-c').value = c; $('#op-f').value = f; $('#op-b').value = b; },
   guardarOp:() => { const p = P(), f = new Date(valor('op-f')), x = { estado:'operado', destino:null, egreso_at:null, cirugia:U(valor('op-c')) || null, operado_at:(isNaN(f) ? new Date() : f).toISOString(), plan:planDe(p).filter(y => y !== TURNO), area:S.op, cama:U(valor('op-b')) || null }; cambiarSit(x); },
   async borrarPac(){ const p = P(); if (!await preguntar(`¿Eliminar para siempre a <b>${esc(p.nombre)}</b> con sus estudios, fotos e historial? Si se fue de alta, usa "cambiar situación".`, 'Eliminar', true)) return; const r = fotosDe(p.id).map(f => f.ruta); DB.remove('pacientes', p.id); DB.removeFiles(r); atras() || tab('salas'); toast('Paciente eliminado'); },
@@ -594,8 +617,8 @@ const A = {
   async borrarEst(e){ const x = DB.get('estudios', e.dataset.id); if (!await preguntar(`¿Quitar <b>${esc(x.descripcion)}</b>?`, 'Quitar', true)) return; const p = DB.get('pacientes', x.paciente_id); DB.remove('estudios', x.id); log(p, 'quitó: ' + x.descripcion); cerrarHoja(); repintar(); },
   agregarEst:e => hojaAgregar(e.dataset.k), agTipo:e => { S.ag.k = e.dataset.k; hojaAgregar(); },
   guardarAg:() => { const o = U(valor('ag-o')); if (o && !S.ag.est[o]) S.ag.est[o] = { tipo:S.ag.k, estado:'pendiente' }; if (!Object.keys(S.ag.est).length) throw new ErrApp('Elige o escribe al menos uno'); insertarEst(P(), S.ag.est); cerrarHoja(); repintar(); },
-  nota:() => hoja('<h3>Nota</h3><label class="f" for="nt">Evolución, indicación o aviso para el equipo</label><textarea class="i" id="nt" style="min-height:130px"></textarea><button class="btn am" data-a="guardarNota">Guardar nota</button>'),
-  guardarNota:() => { if (vista().v === 'paciente') vista().t = 'notas'; const t = U(valor('nt')); if (!t) throw new ErrApp('Escribe la nota'); const p = P(); crear('notas', p, { texto:t }); log(p, 'anotó: ' + t); cerrarHoja(); repintar(); },
+  nota:() => hoja('<h3>Nota</h3><label class="f" for="nt">Evolución, indicación o aviso para el equipo</label><textarea class="i" id="nt" style="min-height:130px"></textarea><label class="casilla"><input type="checkbox" id="nt-r"><span>Que salga en el reporte de la emergencia</span></label><button class="btn am" data-a="guardarNota">Guardar nota</button>'),
+  guardarNota:() => { if (vista().v === 'paciente') vista().t = 'notas'; const t = U(valor('nt')); if (!t) throw new ErrApp('Escribe la nota'); const p = P(); crear('notas', p, { texto:($('#nt-r').checked ? 'NOTA: ' : '') + t.replace(/^NOTA:\s*/, '') }); log(p, 'anotó: ' + t); cerrarHoja(); repintar(); },
   async borrarNota(e){ if (!await preguntar('¿Borrar esta nota?', 'Borrar', true)) return; const n = DB.get('notas', e.dataset.id); DB.remove('notas', n.id); log(P(), 'borró una nota'); repintar(); },
   /* fotos */
   camara:() => pedirFotos(P().id, null, true), galeria:() => pedirFotos(P().id, null, false),
@@ -616,11 +639,13 @@ const A = {
 };
 function crearGuardia(f){ const id = idGuardia(S.grupo, f); if (!DB.get('guardias', id)) DB.insert('guardias', { id, grupo_id:S.grupo, fecha:f }); abrirCarpeta(id); }
 
+Object.assign(A, A_RECIBIR);
 document.addEventListener('click', e => { const el = e.target.closest('[data-a]'); if (!el || el.disabled) return; const f = A[el.dataset.a]; if (f) run(async () => f(el)); });
 document.addEventListener('input', e => {
   const t = e.target, d = t.dataset;
   if (d.f){ S.f[d.f] = t.value; S.f.toco = true; if (d.f === 'diagnostico' && $('#chips-img')) $('#chips-img').innerHTML = chipsImg(S.f.est, t.value, S.f.trauma); }
   if (d.k && 'val' in d){ const v = t.value.trim(); if (S.ed && !d.val) S.ed.valores[d.k] = v; else { const x = (vista().v === 'form' ? S.f : S.ag).est[d.val]; x.valores = { ...(x.valores || {}), [d.k]:v }; } }
+  if (d.rep){ if (d.rep === 'txt'){ S.rep.txt = t.value; S.rep.editado = true; } else { R.guardar({ [d.rep]:t.value }); S.rep.eq = true; if (!S.rep.editado){ S.rep.txt = R.texto(); if ($('#rp-t')) $('#rp-t').value = S.rep.txt; else $('#rp-v').innerHTML = R.vista(S.rep.txt); } } }
   if ('res' in d) (vista().v === 'form' ? S.f : S.ag).est[d.res].resultado = U(t.value);
   if ('upo' in d) S.up.items[d.upo].estudio = t.value;
 });

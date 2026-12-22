@@ -9,8 +9,22 @@ const AREAS = [
   { id:'pab1',       n:'PABELLÓN 1',                c:'PABELLÓN 1',      camas:0,  w:2 },
   { id:'pab2',       n:'PABELLÓN 2',                c:'PABELLÓN 2',      camas:0,  w:2 },
   { id:'triaje',     n:'TRIAJE',                    c:'TRIAJE',          camas:0,  w:2 },
+  /* x: sólo salen en el inicio cuando tienen pacientes */
+  { id:'uce',        n:'UCE',                       c:'UCE',             camas:0,  w:2, x:1 },
+  { id:'recuperacion',n:'RECUPERACIÓN',             c:'RECUPERACIÓN',    camas:0,  w:2, x:1 },
+  { id:'uci',        n:'UCI',                       c:'UCI',             camas:0,  w:2, x:1 },
+  { id:'quirofano',  n:'QUIRÓFANO',                 c:'QUIRÓFANO',       camas:0,  w:2, x:1 },
+  { id:'parto',      n:'SALA DE PARTO',             c:'SALA DE PARTO',   camas:0,  w:2, x:1 },
+  { id:'piso6',      n:'6TO PISO',                  c:'6TO PISO',        camas:0,  w:2, x:1 },
 ];
-const areaDe = id => AREAS.find(a => a.id === id) || { id, n:id || 'SIN ÁREA', c:id || 'SIN ÁREA', camas:0, w:2 };
+/* Pacientes de otros servicios. No cuentan en las salas ni en el total de la emergencia.
+   Se guardan como los demás: "cama" lleva el servicio e "historia lista" significa respondida / hecha */
+const ESPECIALES = [
+  { id:'inter', n:'INTERCONSULTA', c:'INTERCONSULTA', camas:0, col:'#0E7C66', ic:'esteto', varios:'Interconsultas', nuevo:'Recibir interconsulta', no:'Por responder', si:'Respondida', hechas:'Respondidas', nada:'Sin interconsultas', ayuda:'Al recibir una, tómale foto a la hoja y anota el servicio que la pide.', pide:'¿Qué servicio la pide?', motivo:'Motivo o diagnóstico (opcional)', falta:'Falta responderla' },
+  { id:'cura', n:'CURA FORÁNEA', c:'CURA FORÁNEA', camas:0, col:'#A3461F', ic:'escudo', varios:'Curas foráneas', nuevo:'Anotar cura foránea', no:'Por hacer', si:'Hecha', hechas:'Hechas', nada:'Sin curas foráneas', ayuda:'Anota aquí las curas de pacientes que están en otros servicios.', pide:'¿En qué servicio está?', motivo:'Herida o diagnóstico (opcional)', falta:'Falta hacerla' },
+];
+const SERVICIOS = ['MEDICINA INTERNA','NEUROCIRUGÍA','CARDIOLOGÍA','TRAUMATOLOGÍA','UROLOGÍA','GINECOLOGÍA','PEDIATRÍA','PSIQUIATRÍA','NEUMONOLOGÍA','UCI','6TO PISO'];
+const areaDe = id => AREAS.find(a => a.id === id) || ESPECIALES.find(a => a.id === id) || { id, n:id || 'SIN ÁREA', c:id || 'SIN ÁREA', camas:0, w:2 };
 
 const PRIORIDADES = { critico:'CRÍTICO', vigilar:'VIGILAR', estable:'ESTABLE' };
 const ORDEN_PRI = { critico:0, vigilar:1, estable:2 };
@@ -51,13 +65,16 @@ const TRAUMA = [['lab', HC1], ['lab', HC2], ...RX_TRAUMA.map(d => ['img', d])];
 
 const TIPOS = { lab:'LABORATORIOS', img:'IMÁGENES', val:'VALORACIONES', otro:'OTROS PENDIENTES' };
 const TURNO = 'PENDIENTE TURNO QUIRÚRGICO';
-const PLANES = ['VIGILANCIA MÉDICA','INGRESO','LABORATORIOS', TURNO, 'HIDRATACIÓN','ANTIBIOTICOTERAPIA','REVALORAR'];
+const PLANES = ['VIGILANCIA MÉDICA','INGRESO','LABORATORIOS', TURNO, 'HIDRATACIÓN','ANTIBIOTICOTERAPIA','ANALGESIA','DIETA ABSOLUTA','CONTROL DE SIGNOS VITALES','BALANCE HÍDRICO','CONTROL METABÓLICO','TROMBOPROFILAXIS','CUMPLIR CONCENTRADO GLOBULAR','OXIGENOTERAPIA','REVALORAR'];
 const CIRUGIAS = ['APENDICECTOMÍA','COLECISTECTOMÍA','LAPAROTOMÍA EXPLORADORA','HERNIORRAFIA','TORACOTOMÍA MÍNIMA','DRENAJE DE ABSCESO','LIMPIEZA QUIRÚRGICA'];
 /* Apartados de la guardia: [estado, título, texto al cambiarlo] */
-const APARTADOS = [['activo','SE MANTIENEN','SE MANTIENE'],['operado','OPERADOS','YA SE OPERÓ'],['contraopinion','CONTRA OPINIÓN MÉDICA','FIRMÓ CONTRA OPINIÓN MÉDICA'],['alta','ALTA MÉDICA','ALTA MÉDICA'],['otro','TRASLADADOS Y OTROS','']];
-const DESTINOS = ['SUBIÓ A PISO','UCI','REFERIDO A OTRO CENTRO','FALLECIDO'];
+const APARTADOS = [['activo','SE MANTIENEN','SE MANTIENE'],['operado','OPERADOS','YA SE OPERÓ'],['contraopinion','CONTRA OPINIÓN MÉDICA','FIRMÓ CONTRA OPINIÓN MÉDICA'],['alta','ALTA MÉDICA','ALTA MÉDICA'],['fugado','FUGADOS','SE FUGÓ'],['fallecido','FALLECIDOS','FALLECIÓ'],['otro','TRASLADADOS','']];
+const DESTINOS = ['SUBIÓ A PISO','UCI','REFERIDO A OTRO CENTRO'];
+/* fugado y fallecido se guardan como "otro" con su destino */
+const DEST_AP = { fugado:'FUGADO', fallecido:'FALLECIDO' };
+const apDe = p => p.estado === 'otro' ? Object.keys(DEST_AP).find(k => DEST_AP[k] === p.destino) || 'otro' : p.estado;
 const ANIOS = ['R1','R2','R3','R4','ADJUNTO'];
 
 /* Cada sala tiene su color y su ícono, como la señalización del hospital: el color acompaña al paciente en toda la app */
-const SENAL = { tratamiento:['#2456E6','jeringa'], shock:['#CC1F68','pulso'], obsh:['#0B7285','mars'], obsm:['#7C3AC9','venus'], aislamiento:['#8A5420','escudo'], obsq:['#3A4592','tijera'], pab1:['#46536B','sirena'], pab2:['#46536B','ambulancia'], triaje:['#5E6677','esteto'] };
+const SENAL = { tratamiento:['#2456E6','jeringa'], shock:['#CC1F68','pulso'], obsh:['#0B7285','mars'], obsm:['#7C3AC9','venus'], aislamiento:['#8A5420','escudo'], obsq:['#3A4592','tijera'], pab1:['#46536B','sirena'], pab2:['#46536B','ambulancia'], triaje:['#5E6677','esteto'], uce:['#5E6677','pulso'], recuperacion:['#5E6677','reloj'], uci:['#5E6677','pulso'], quirofano:['#5E6677','tijera'], parto:['#5E6677','venus'], piso6:['#5E6677','salas'] };
 AREAS.forEach(a => { [a.col, a.ic] = SENAL[a.id]; });

@@ -5,4 +5,4 @@ const CONFIG = {
   URL: 'https://hteszjbidgdtddfzesjo.supabase.co',
   KEY: 'sb_publishable_znrDjEMC6Q9pBJ2BuLFUpQ_Cx1Shil6',
 };
-const VERSION = '1.1';
+const VERSION = '1.2';

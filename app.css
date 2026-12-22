@@ -279,3 +279,22 @@ body.busy::after{content:"";position:fixed;top:0;left:0;right:0;height:4px;z-ind
 #recorte .ve{fill:rgba(0,0,0,.62);fill-rule:evenodd}#recorte .li{fill:none;stroke:#FFC629;stroke-width:2.5;vector-effect:non-scaling-stroke}
 #recorte i{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;border:3px solid #FFC629;background:rgba(20,27,45,.35);pointer-events:none}#recorte i.on{background:rgba(255,198,41,.5);transform:scale(1.35)}
 #recorte .rb{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;padding:8px 12px calc(12px + env(safe-area-inset-bottom))}#recorte .btn{margin:0;padding:8px 6px;font-size:14px}
+
+/* reporte, interconsultas y curas foráneas */
+.dx{white-space:pre-line}
+.otros .fila{min-height:62px}.otros .fila i{width:38px;height:38px;border-radius:12px;background:var(--s);color:#fff;display:grid;place-items:center;flex:none}.otros .fila i .ic{width:21px;height:21px;color:#fff}
+.otros .fila small{display:block;font-weight:400}
+.hojita{width:64px;height:84px;border-radius:14px;overflow:hidden;background:var(--s);color:#fff;display:grid;place-items:center;flex:none}.hojita img{width:100%;height:100%;object-fit:cover}
+.hojas{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}.hojas span{position:relative}.hojas img{display:block;width:100%;height:130px;object-fit:cover;border-radius:15px}
+.hojas button{position:absolute;right:4px;top:4px;width:44px;height:44px;border-radius:50%;background:rgba(20,27,45,.82);color:#fff;display:grid;place-items:center}
+.hojaG{margin-bottom:14px}
+.btn.rpt{margin:0 0 14px;justify-content:flex-start;text-align:left;min-height:70px;padding:10px 18px;gap:14px}.btn.rpt span{flex:1;font-size:17px;line-height:1.25}.btn.rpt small{display:block;color:inherit;font-weight:500;font-size:13px}
+.i.rep{text-transform:none}.i.txt{min-height:56vh;margin-top:12px;font-size:15px;line-height:1.5}
+.eq summary{display:flex;align-items:center;gap:9px;font-size:16.5px;font-weight:700;min-height:44px;cursor:pointer;list-style:none}.eq summary::-webkit-details-marker{display:none}.eq summary span{flex:1}.eq .mini{margin-top:8px}
+.eq summary::after{content:"";width:9px;height:9px;border-right:2.5px solid;border-bottom:2.5px solid;transform:rotate(45deg);margin-right:6px}.eq[open] summary::after{transform:rotate(-135deg)}
+.casilla{display:flex;align-items:center;gap:12px;min-height:52px;font-weight:600}.casilla input{width:24px;height:24px;accent-color:#1FA25F;flex:none}
+.ap-fugado{--p:#8E6A00}.ap-fallecido{--p:#444C5E}
+.seg.rt{grid-template-columns:1fr 1fr;margin:0 0 14px;background:var(--suave)}.seg.rt button{min-height:46px;font-size:15px}.seg.rt .on{background:var(--noche);color:#fff}
+.rc .casilla{min-height:44px;font-size:16.5px;font-weight:700;line-height:1.2}.rc .casilla small{display:block;font-weight:400;font-size:13px;color:var(--gris)}.rc p{margin-top:6px}.rc .dx{font-weight:600;font-size:14px;line-height:1.35}.rc .falta{font-size:13px;color:var(--vig);font-weight:600}.rc .chips{margin-top:10px}.rc select{margin-top:10px}.rc.no{opacity:.6}
+.avance{height:10px;border-radius:5px;background:var(--suave);overflow:hidden;margin-bottom:6px}.avance i{display:block;height:100%;background:#1FA25F;border-radius:5px}
+.papel{background:var(--hoja);border-radius:18px;padding:18px 16px;margin-top:12px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.5}.papel b{font-weight:800}
