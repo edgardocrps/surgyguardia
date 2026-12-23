@@ -57,7 +57,7 @@ const R = {
   plan(p){
     const pe = pends(p.id), l = planDe(p).map(x => oracion(x, false)), pon = x => { if (!l.includes(x)) l.push(x); };
     if (pe.some(e => e.tipo === 'lab')) pon('laboratorios');
-    pe.filter(e => e.tipo !== 'lab').forEach(e => pon(oracion(e.descripcion, false)));
+    pe.filter(e => e.tipo !== 'lab' && !PREOP_SOLO.includes(e.descripcion)).forEach(e => pon(oracion(e.descripcion, false)));
     return lista(l);
   },
   quien:p => `${persona(p.nombre)}${p.edad != null ? ` ${p.edad} años` : ''}`,

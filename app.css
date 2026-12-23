@@ -299,3 +299,13 @@ body.busy::after{content:"";position:fixed;top:0;left:0;right:0;height:4px;z-ind
 .avance{height:10px;border-radius:5px;background:var(--suave);overflow:hidden;margin-bottom:6px}.avance i{display:block;height:100%;background:#1FA25F;border-radius:5px}
 .papel{background:var(--hoja);border-radius:18px;padding:18px 16px;margin-top:12px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.5}.papel b{font-weight:800}
 .paqs{display:grid;grid-template-columns:1fr 1fr;gap:10px}.paqs .btn{flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;text-align:left;min-height:78px;padding:10px 14px}.paqs .btn span{display:flex;align-items:center;gap:6px}.paqs .btn small{font-weight:500;font-size:13px;line-height:1.25;color:inherit}
+
+/* buscador, turno quirúrgico, resumen del mes y respaldo */
+.hall h2 span,.resp h2 span{display:block}.hall h2 small,.resp h2 small{display:block;font-weight:400;font-size:13px;color:var(--gris);line-height:1.4}.hall .fila{padding:10px 0;text-align:left;font-size:14.5px}.hall .fila small{display:block;font-weight:400;color:var(--gris);line-height:1.35}
+.resp .btn{margin-top:8px}
+.tc{display:flex;gap:12px;align-items:flex-start}.tc .cu{flex:1;min-width:0;text-align:left}.tc .cu>b{display:block;font-size:16.5px;line-height:1.2}.tc .cu small{display:block;color:var(--gris)}.tc .dx{font-weight:600;font-size:14px;line-height:1.3}
+.tn{width:44px;height:52px;border-radius:14px;background:var(--s);color:#fff;font-size:26px;font-weight:800;display:grid;place-items:center;flex:none}
+.fl{display:flex;flex-direction:column;gap:6px}.fl button{width:44px;height:44px;border-radius:13px;background:var(--suave);display:grid;place-items:center}.fl button:disabled{opacity:.35}
+.tur p{font-size:13.5px;font-weight:600;margin:10px 0}.tur p.falta{color:var(--vig)}.tur p.listo{color:var(--est)}
+.mesn{display:flex;align-items:center;justify-content:space-between}.mesn b{font-size:19px;font-weight:800}.mesn button{width:48px;height:48px;border-radius:50%;background:var(--hoja);display:grid;place-items:center}.mesn button:disabled{opacity:.35}
+.tabla p{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:42px;border-top:1px solid var(--linea);line-height:1.3}.tabla p:first-child{border-top:0}.tabla b{font-size:18px;font-weight:800;font-variant-numeric:tabular-nums}.tabla .hijo{padding-left:18px;color:var(--gris);min-height:36px;border-top:0}.tabla .hijo b{font-size:15px}
