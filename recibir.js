@@ -5,8 +5,8 @@ const RC = {
   clave:t => norm(t).replace(/[^A-Z0-9]/g, ''),
   SEC:{ OBSERVACIONHOMBRES:'obsh', OBSERVACIONDEHOMBRES:'obsh', OBSHOMBRES:'obsh', OBSERVACIONMUJERES:'obsm', OBSERVACIONDEMUJERES:'obsm', OBSMUJERES:'obsm', AISLAMIENTO:'aislamiento', SALADESHOCK:'shock', SHOCK:'shock',
     PABELLON1:'pab1', PABELLONI:'pab1', PABELLON2:'pab2', PABELLONII:'pab2', SALADETRATAMIENTO:'tratamiento', TRATAMIENTO:'tratamiento', UCE:'uce', OBSERVACIONQUIRURGICA:'obsq', OBSQUIRURGICA:'obsq', RECUPERACION:'recuperacion', UCI:'uci',
-    QUIROFANO:'quirofano', SALADEPARTO:'parto', SALADEPARTOS:'parto', '6TOPISO':'piso6', SEXTOPISO:'piso6', PISO6:'piso6', TRIAJE:'triaje',
-    PACIENTESOPERADOS:'operado', OPERADOS:'operado', CURASFORANEAS:'cura', CURAFORANEA:'cura', INTERCONSULTAS:'inter', INTERCONSULTA:'inter',
+    QUIROFANO:'quirofano', SALADEPARTO:'parto', SALADEPARTOS:'parto', '5TOPISO':'piso5', QUINTOPISO:'piso5', PISO5:'piso5', '5PISO':'piso5', '6TOPISO':'piso6', SEXTOPISO:'piso6', PISO6:'piso6', '6PISO':'piso6', TRIAJE:'triaje',
+    PACIENTESOPERADOS:'operado', OPERADOS:'operado', CURASFORANEAS:'cura', CURAFORANEA:'cura', INTERCONSULTAS:'-Interconsulta anterior', INTERCONSULTA:'-Interconsulta anterior',
     CONTRAOPINION:'-Contra opinión', CONTRAOPINIONMEDICA:'-Contra opinión', FUGADOS:'-Fugado', FALLECIDOS:'-Fallecido', ALTAMEDICA:'-Alta médica', ALTASMEDICAS:'-Alta médica', ALTAS:'-Alta médica', TRASLADADOS:'-Trasladado', TRASLADOS:'-Trasladado',
     GRUPODEGUARDIA:'cab', GRUPODEGUARDIAENTREGA:'cab', GRUPODEGUARDIARECIBE:'recibe', REPORTEREALIZADOPOR:'cab' },
   PLAN:{ ATB:'ANTIBIOTICOTERAPIA', ANTIBIOTICO:'ANTIBIOTICOTERAPIA', ANTIBIOTICOS:'ANTIBIOTICOTERAPIA', VIGILANCIA:'VIGILANCIA MÉDICA', LABORATORIO:'LABORATORIOS' },
@@ -39,7 +39,7 @@ const RC = {
       const tot = l.match(/^total de pacientes\s*:\s*(\d+)/i); if (tot){ r.total = +tot[1]; sec = null; return; } if (/^total\b/i.test(l)){ sec = null; return; }
       if (!sec || sec.s === 'cab') return;
       if (sec.s === 'recibe'){ r.grupo.push(l); return; }
-      const corta = sec.s === 'inter' || sec.s === 'cura', num = /^\d+\s*[.)-]/.test(l), rot = l.match(/^(diagn[oó]sticos?|idx|dx|plan|nota)\s*[:.]?\s*(.*)$/i), antesVacio = i === 0 || !L[i - 1];
+      const corta = sec.s === 'cura' || sec.s === '-Interconsulta anterior', num = /^\d+\s*[.)-]/.test(l), rot = l.match(/^(diagn[oó]sticos?|idx|dx|plan|nota)\s*[:.]?\s*(.*)$/i), antesVacio = i === 0 || !L[i - 1];
       if (!rot && (/^(diagn|idx\b|dx\b)/i.test(sig(i)) || num && /\d\s*a[nñ]os?\b[\s.,()\wáéíóúñ]*$/i.test(l) && (antesVacio || !p || corta) || num && corta && modo !== 'dx')){
         const c = RC.cabeza(l); p = { ...c, dx:[], plan:'', notas:[], sec:sec.s, secN:sec.n }; modo = ''; (sec.s[0] === '-' ? r.fuera : r.ps).push(p); return;
       }

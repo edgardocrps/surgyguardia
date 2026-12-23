@@ -15,6 +15,7 @@ const AREAS = [
   { id:'uci',        n:'UCI',                       c:'UCI',             camas:0,  w:2, x:1 },
   { id:'quirofano',  n:'QUIRÓFANO',                 c:'QUIRÓFANO',       camas:0,  w:2, x:1 },
   { id:'parto',      n:'SALA DE PARTO',             c:'SALA DE PARTO',   camas:0,  w:2, x:1 },
+  { id:'piso5',      n:'5TO PISO',                  c:'5TO PISO',        camas:0,  w:2, x:1 },
   { id:'piso6',      n:'6TO PISO',                  c:'6TO PISO',        camas:0,  w:2, x:1 },
 ];
 /* Pacientes de otros servicios. No cuentan en las salas ni en el total de la emergencia.
@@ -23,7 +24,7 @@ const ESPECIALES = [
   { id:'inter', n:'INTERCONSULTA', c:'INTERCONSULTA', camas:0, col:'#0E7C66', ic:'esteto', varios:'Interconsultas', nuevo:'Recibir interconsulta', no:'Por responder', si:'Respondida', hechas:'Respondidas', nada:'Sin interconsultas', ayuda:'Al recibir una, tómale foto a la hoja y anota el servicio que la pide.', pide:'¿Qué servicio la pide?', motivo:'Motivo o diagnóstico (opcional)', falta:'Falta responderla' },
   { id:'cura', n:'CURA FORÁNEA', c:'CURA FORÁNEA', camas:0, col:'#A3461F', ic:'escudo', varios:'Curas foráneas', nuevo:'Anotar cura foránea', no:'Por hacer', si:'Hecha', hechas:'Hechas', nada:'Sin curas foráneas', ayuda:'Anota aquí las curas de pacientes que están en otros servicios.', pide:'¿En qué servicio está?', motivo:'Herida o diagnóstico (opcional)', falta:'Falta hacerla' },
 ];
-const SERVICIOS = ['MEDICINA INTERNA','NEUROCIRUGÍA','CARDIOLOGÍA','TRAUMATOLOGÍA','UROLOGÍA','GINECOLOGÍA','PEDIATRÍA','PSIQUIATRÍA','NEUMONOLOGÍA','UCI','6TO PISO'];
+const SERVICIOS = ['MEDICINA INTERNA','NEUROCIRUGÍA','CARDIOLOGÍA','TRAUMATOLOGÍA','UROLOGÍA','GINECOLOGÍA','PEDIATRÍA','PSIQUIATRÍA','NEUMONOLOGÍA','UCI','5TO PISO','6TO PISO'];
 const areaDe = id => AREAS.find(a => a.id === id) || ESPECIALES.find(a => a.id === id) || { id, n:id || 'SIN SALA', c:id || 'SIN SALA', camas:0, w:2, col:'#5E6677', ic:'archivo' };
 
 const PRIORIDADES = { critico:'CRÍTICO', vigilar:'VIGILAR', estable:'ESTABLE' };
@@ -85,5 +86,5 @@ const apDe = p => p.estado === 'otro' ? Object.keys(DEST_AP).find(k => DEST_AP[k
 const ANIOS = ['R1','R2','R3','R4','ADJUNTO'];
 
 /* Cada sala tiene su color y su ícono, como la señalización del hospital: el color acompaña al paciente en toda la app */
-const SENAL = { tratamiento:['#2456E6','jeringa'], shock:['#CC1F68','pulso'], obsh:['#0B7285','mars'], obsm:['#7C3AC9','venus'], aislamiento:['#8A5420','escudo'], obsq:['#3A4592','tijera'], pab1:['#46536B','sirena'], pab2:['#46536B','ambulancia'], triaje:['#5E6677','esteto'], uce:['#5E6677','pulso'], recuperacion:['#5E6677','reloj'], uci:['#5E6677','pulso'], quirofano:['#5E6677','tijera'], parto:['#5E6677','venus'], piso6:['#5E6677','salas'] };
+const SENAL = { tratamiento:['#2456E6','jeringa'], shock:['#CC1F68','pulso'], obsh:['#0B7285','mars'], obsm:['#7C3AC9','venus'], aislamiento:['#8A5420','escudo'], obsq:['#3A4592','tijera'], pab1:['#46536B','sirena'], pab2:['#46536B','ambulancia'], triaje:['#5E6677','esteto'], uce:['#5E6677','pulso'], recuperacion:['#5E6677','reloj'], uci:['#5E6677','pulso'], quirofano:['#5E6677','tijera'], parto:['#5E6677','venus'], piso5:['#5E6677','salas'], piso6:['#5E6677','salas'] };
 AREAS.forEach(a => { [a.col, a.ic] = SENAL[a.id]; });

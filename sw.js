@@ -1,4 +1,4 @@
-// SurgyGuardia: guarda la app para que abra sin internet. Primero la red (versión nueva); sin señal, la copia guardada.
+// SurgyGuardia v1.6: guarda la app para que abra sin internet. Primero la red (versión nueva); sin señal, la copia guardada.
 // Los datos de pacientes NO pasan por aquí.
 const CACHE = 'surgyguardia-app';
 const ARCHIVOS = ['./', './index.html', './app.css', './config.js', './datos.js', './nucleo.js', './recorte.js', './reporte.js', './recibir.js', './app.js', './extras.js', './manifest.webmanifest', './Sora-latin.woff2', './icon-180.png', './icon-192.png', './icon-512.png'];
