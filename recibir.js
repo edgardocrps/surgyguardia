@@ -47,12 +47,15 @@ const RC = {
       if (rot && (/[:.]/.test(l.slice(rot[1].length, rot[1].length + 2)) || !rot[2])){ modo = /^d|^i/i.test(rot[1]) ? 'dx' : /^p/i.test(rot[1]) ? 'plan' : 'nota'; if (!rot[2]) { if (modo === 'nota') p.notas.push(''); return; } if (modo === 'dx') p.dx.push(rot[2]); else if (modo === 'plan') p.plan = rot[2]; else p.notas.push(rot[2]); return; }
       if (modo === 'plan') p.plan += (/[,;]$/.test(p.plan) || !p.plan ? ' ' : /^[a-záéíóú]/.test(l) ? ' ' : ', ') + l; else if (modo === 'nota') p.notas.push((p.notas.pop() + ' ' + l).trim()); else p.dx.push(l);
     });
+    /* el operado que también sale en una sala sigue aquí: se toma de su sala */
+    const enSala = new Set(r.ps.filter(q => q.sec !== 'operado').map(q => RC.clave(q.nombre))); r.ps = r.ps.filter(q => q.sec !== 'operado' || !q.nombre || !enSala.has(RC.clave(q.nombre)));
+    r.ps = r.ps.filter(q => q.sec !== 'operado').concat(r.ps.filter(q => q.sec === 'operado'));
     const ya = new Set(pacs().concat(especiales()).map(x => RC.clave(x.nombre)));
     r.ps.forEach(q => {
       const sub = q.dx.some(x => /^\d+\.\d/.test(x)); q.dx = q.dx.map(x => sub ? x.replace(/^(\d+)\s*[.)-]\s*(?=\D)/, '$1. ').replace(/^(\d+(?:\.\d+)+)[.)]?\s*/, '$1. ') : x.replace(/^\d+\s*[.)-]\s*/, '')).map(x => U(x.replace(/[\s.]+$/, ''))).filter(Boolean);
       const pn = RC.plan(q.plan); q.plan = pn.l; if (pn.nota) q.notas.push(pn.nota); q.notas = q.notas.map(x => U(x.replace(/[\s*.]+$/, ''))).filter(Boolean);
       q.op = q.sec === 'operado'; q.area = q.op || q.sec === '?' ? '' : q.sec; q.sexo = q.sec === 'obsh' ? 'M' : q.sec === 'obsm' ? 'F' : '';
-      q.ya = !!q.nombre && ya.has(RC.clave(q.nombre)); q.on = !q.ya; if (!q.nombre) q.nombre = 'Sin identificar';
+      q.ya = !!q.nombre && ya.has(RC.clave(q.nombre)); q.on = !q.ya && !q.op; if (!q.nombre) q.nombre = 'Sin identificar';
     });
     return r;
   },
@@ -61,7 +64,7 @@ const RC = {
     if (!l.length) throw new ErrApp('Marca al menos un paciente'); if (sin){ const e = $(`[data-rcn="${c.r.ps.indexOf(sin)}"]`); if (e) e.scrollIntoView({ block:'center' }); throw new ErrApp(`Elige en qué sala está ${sin.nombre}`); }
     l.forEach(q => {
       const esp = ESPECIALES.some(z => z.id === q.area), p = DB.insert('pacientes', { guardia_id:S.guardia, nombre:q.nombre, edad:q.edad, sexo:q.sexo || null, cedula:null, telefono:null, antecedentes:null, diagnostico:q.dx.join('\n') || null, area:q.area, cama:esp ? q.serv || null : null, prioridad:q.area === 'shock' ? 'critico' : 'estable', trauma:false,
-        origen:'recibido', ingreso:new Date().toISOString(), historia_lista:false, plan:q.plan, estado:q.op ? 'operado' : 'activo', cirugia:q.op ? RC.cirugia(q.dx) || null : null });
+        origen:'recibido', ingreso:new Date().toISOString(), historia_lista:false, plan:q.plan, estado:'activo', cirugia:RC.cirugia(q.dx) || null });   // operado de la guardia anterior: aquí es un paciente que se mantiene, no una cirugía de esta guardia
       log(p, `cargó del reporte a ${p.nombre}${p.diagnostico ? ' con ' + dxCorto(p) + ',' : ''} en ${lugar(p)}`); q.notas.forEach(t => crear('notas', p, { texto:'NOTA: ' + t }));
     });
     if (c.grupo && c.r.grupo.length) DB.update('guardias', S.guardia, { grupo_guardia:c.r.grupo.join('\n') });
@@ -82,14 +85,14 @@ function vRecibir(){
   if (!c.r) return `<p class="gris" style="margin-bottom:12px">Copia en WhatsApp el reporte del grupo que entrega y pégalo aquí. Vas a revisar lo que se leyó antes de guardarlo.</p>
     <textarea class="i rep txt" style="margin-top:0" id="rc-t" data-rc="txt" aria-label="Reporte recibido" placeholder="Pega aquí el reporte completo">${esc(c.txt)}</textarea>
     <button class="btn am" data-a="rcLeer">Leer reporte</button><button class="btn sua" data-a="rcPegar">${ic('copiar')}Pegar lo copiado</button>`;
-  const r = c.r, on = r.ps.filter(q => q.on).length, salas = r.ps.filter(q => !['inter','cura'].includes(q.sec)).length, grupos = [...new Set(r.ps.map(q => q.sec === '?' ? '?' + q.secN : q.sec))];
+  const r = c.r, on = r.ps.filter(q => q.on).length, ops = r.ps.filter(q => q.op).length, salas = r.ps.filter(q => !['inter','cura','operado'].includes(q.sec)).length, grupos = [...new Set(r.ps.map(q => q.sec === '?' ? '?' + q.secN : q.sec))];
   const fila = q => { const n = r.ps.indexOf(q), esp = ['inter','cura'].includes(q.sec), f = [q.edad == null && !esp ? 'edad' : '', !esp && !q.dx.length ? 'diagnóstico' : '', esp && !q.serv ? 'servicio' : ''].filter(Boolean);
     return `<section class="panel p rc ${q.on ? '' : 'no'}" data-rcn="${n}"><label class="casilla"><input type="checkbox" data-rcon="${n}" ${q.on ? 'checked' : ''}><span>${esc(q.nombre)}<small>${esc([q.edad != null ? q.edad + ' años' : '', cap(q.serv)].filter(Boolean).join(', '))}</small></span></label>
       ${q.ya ? '<p class="falta">Ya hay un paciente con ese nombre en esta guardia</p>' : ''}${q.dx.length ? `<p class="dx">${esc(q.dx.join('\n'))}</p>` : ''}${q.plan.length ? `<p class="chico">Plan: ${esc(lista(q.plan.map(cap)))}</p>` : ''}${q.notas.map(x => `<p class="chico">Nota: ${esc(cap(x))}</p>`).join('')}${f.length ? `<p class="falta">No trae ${esc(lista(f))}</p>` : ''}
       ${q.on ? `<div class="chips normal">${[['M','Masculino'],['F','Femenino']].map(([k, t]) => `<button class="chip ${q.sexo === k ? 'on' : ''}" data-a="rcSexo" data-n="${n}" data-k="${k}">${t}</button>`).join('')}</div>${q.op || q.sec === '?' ? `<select class="i" data-rcarea="${n}" aria-label="Sala de ${esc(q.nombre)}"><option value="">¿En qué sala está?</option>${AREAS.map(a => `<option value="${a.id}" ${q.area === a.id ? 'selected' : ''}>${cap(a.n)}</option>`).join('')}</select>` : ''}` : ''}</section>`; };
-  return `<section class="resu"><b>${r.ps.length}</b><span>${r.ps.length === 1 ? 'paciente leído' : 'pacientes leídos'}</span><p>${r.total != null && r.total !== salas ? `El reporte dice ${r.total} en total y en las salas leí ${salas}. Compáralo antes de guardar.` : 'Compara con el reporte. Lo que falte lo completas al verificar en cama.'}</p></section>
+  return `<section class="resu"><b>${on}</b><span>${on === 1 ? 'paciente' : 'pacientes'} para agregar</span><p>${r.total != null && r.total !== salas && r.total !== salas + ops ? `El reporte dice ${r.total} en total y en las salas leí ${salas}. Compáralo antes de guardar.` : 'Compara con el reporte. Lo que falte lo completas al verificar en cama.'}</p></section>
     ${r.raras.length ? `<section class="panel p" style="margin-top:14px"><h2>${ic('alerta')}<span>No entendí estas líneas</span></h2>${r.raras.map(x => `<p>${esc(x)}</p>`).join('')}</section>` : ''}
-    ${grupos.map(g => { const l = r.ps.filter(q => (q.sec === '?' ? '?' + q.secN : q.sec) === g), z = g[0] === '?' || g === 'operado' ? null : areaDe(g); return `<h2 class="h">${g === 'operado' ? 'Operados' : z ? z.varios || cap(z.n) : esc(cap(g.slice(1)))}</h2>${l.map(fila).join('')}`; }).join('')}
+    ${grupos.map(g => { const l = r.ps.filter(q => (q.sec === '?' ? '?' + q.secN : q.sec) === g), z = g[0] === '?' || g === 'operado' ? null : areaDe(g); return `<h2 class="h">${g === 'operado' ? 'Operados: marca sólo a los que siguen en la emergencia' : z ? z.varios || cap(z.n) : esc(cap(g.slice(1)))}</h2>${l.map(fila).join('')}`; }).join('')}
     ${r.fuera.length ? `<h2 class="h">No se agregan</h2><section class="panel p">${r.fuera.map(q => `<p>${esc(q.nombre || 'Sin identificar')}<small class="gris" style="display:block">${esc(q.sec.slice(1))}</small></p>`).join('')}</section>` : ''}
     ${r.grupo.some(x => /:\s*\S/.test(x)) ? `<label class="casilla"><input type="checkbox" data-rcgrupo ${c.grupo ? 'checked' : ''}><span>Poner el grupo que recibe como el de esta guardia</span></label>` : ''}
     <button class="btn am" data-a="rcGuardar" ${on ? '' : 'disabled'}>Agregar ${pl(on, 'paciente')}</button><button class="btn sua" data-a="rcVolver">Corregir el texto</button>`;

@@ -240,7 +240,7 @@ function vPaciente(v){
   return `<header class="ficha" ${sen(p.area)}><div class="top"><button class="red" data-a="atras" aria-label="Atrás">${ic('atras')}</button><span></span><button class="red" data-a="compartirPac" aria-label="Enviar resumen">${ic('compartir')}</button><button class="red" data-a="editar" aria-label="Editar datos">${ic('editar')}</button></div>
       <h1>${esc(p.nombre)}</h1><p>${esc(cap(quien(p)) || 'Edad y sexo sin anotar')}</p><p class="dx">${esc(p.diagnostico || esEsp(p) && 'Motivo sin anotar' || 'SIN DIAGNÓSTICO')}</p>
       <button class="ubic" data-a="mover">${ic(z.ic)}<b>${esc(cap(lugar(p)))}</b><span>${esEsp(p) ? 'Pasar a sala' : 'Mover'}</span></button>
-      ${esEsp(p) ? '<div style="height:26px"></div>' : `<div class="seg" role="group" aria-label="Estado">${Object.entries(PRIORIDADES).map(([k, n]) => `<button class="${k} ${p.prioridad === k ? 'on' : ''}" data-a="prioridad" data-k="${k}">${cap(n)}</button>`).join('')}</div>`}</header>
+      ${esEsp(p) || !enCama(p) ? '<div style="height:26px"></div>' : `<div class="seg" role="group" aria-label="Estado">${Object.entries(PRIORIDADES).map(([k, n]) => `<button class="${k} ${p.prioridad === k ? 'on' : ''}" data-a="prioridad" data-k="${k}">${cap(n)}</button>`).join('')}</div>`}</header>
     <div class="rap"><button class="sf" data-a="fotoNueva">${ic('camMas')}Subir foto</button><button data-a="agregarEst" data-k="lab">${ic('tubo')}Estudio</button><button data-a="nota">${ic('hablar')}Nota</button><button data-a="plan">${ic('editar')}Plan</button></div>
     <div class="tabs">${[['datos','Datos'],['fotos','Fotos', ft.length],['notas','Notas', nt.length],['historial','Historial']].map(([k, n, c]) => `<button class="${t === k ? 'on' : ''}" data-a="pestP" data-k="${k}">${n}${c ? ` <b>${c}</b>` : ''}</button>`).join('')}</div>${cuerpo}`;
 }
@@ -269,7 +269,7 @@ const novedades = () => { const v = LS.get('sg_leido:' + S.guardia, ''); return 
 const vHistorial = () => { const l = actGuardia(); return l.length ? `<section class="panel p"><div class="hist">${l.slice(0, 300).map(a => lineaHist(a, true)).join('')}</div></section>` : `<div class="vacio">${ic('historial')}<b>Sin movimientos</b>Aquí sale cada cambio con su autor y su hora.</div>`; };
 
 /* ---------------- formulario ---------------- */
-function nuevoForm(area){ S.otrasRx = false; return { nombre:'', edad:'', sexo:'', cedula:'', telefono:'', diagnostico:'', antecedentes:'', area:area || '', cama:'', prioridad:'estable', trauma:false, plan:[], origen:'nuevo', ingreso:paraInput(Date.now()), est:{} }; }
+function nuevoForm(area){ S.otrasRx = false; return { nombre:'', edad:'', sexo:'', cedula:'', telefono:'', diagnostico:'', antecedentes:'', area:area || '', cama:'', prioridad:'estable', trauma:false, apen:false, sit:'activo', notaRep:'', plan:[], origen:'nuevo', ingreso:paraInput(Date.now()), est:{} }; }
 /* Un toque = pendiente, dos = ya lo trae, tres = quitar */
 const chipsEst = (tipo, op, est) => `<div class="chips normal">${op.concat(Object.keys(est).filter(k => est[k].tipo === tipo && !op.includes(k))).map(d => `<button class="chip ${est[d] ? est[d].estado : ''}" data-a="ciclo" data-t="${tipo}" data-d="${esc(d)}">${est[d] && est[d].estado === 'listo' ? ic('ok') : ''}${esc(cap(d.replace(/^VALORACIÓN POR /, '')))}</button>`).join('')}</div>`;
 /* imágenes: primero los rayos X que le tocan a este paciente */
@@ -281,19 +281,27 @@ function bloqueEst(est, tipos = ['lab','img','val']){
     ${tipos.map(t => `<span class="f">${cap(TIPOS[t])}</span>${t === 'img' ? `<div id="chips-img">${chipsImg(est, S.f.diagnostico, S.f.trauma)}</div>` : chipsEst(t, { lab:LABS, val:VALS }[t], est)}`).join('')}
     ${listos.length ? `<span class="f">Valores (opcional)</span>${listos.map(([d, e]) => `<div style="margin-bottom:12px"><b class="chico">${esc(d)}</b>${inputsVal(d, e.valores, d) || `<input class="i" data-res="${esc(d)}" placeholder="RESULTADO" value="${esc(e.resultado || '')}">`}</div>`).join('')}` : ''}`;
 }
+function paquete(k){
+  const f = S.f, q = PAQUETES[k], l = dxDe(f); f[k] = !f[k]; f.toco = true;
+  if (f[k]){ q.est.forEach(([t, d]) => { if (!f.est[d]) f.est[d] = { tipo:t, estado:'pendiente' }; }); if (!l.includes(q.dx)) l.push(q.dx); if (k === 'trauma' && f.prioridad === 'estable') f.prioridad = 'vigilar'; toast(`Pedido: ${q.pide}`); }
+  else { q.est.forEach(([, d]) => { if (f.est[d] && f.est[d].estado === 'pendiente') delete f.est[d]; }); l.splice(0, l.length, ...l.filter(x => x !== q.dx)); }
+  f.diagnostico = l.join('\n'); repForm();
+}
+const dxDe = f => String(f.diagnostico || '').split('\n').map(x => U(x)).filter(Boolean);
 function vForm(){
   const f = S.f; if (esEsp(f)) return vFormEsp(f);
-  const ch = (k, op) => `<div class="chips">${op.map(([v, t, c]) => `<button class="chip ${c || ''} ${f[k] === v ? 'on' : ''}" data-a="setF" data-k="${k}" data-v="${v}">${t}</button>`).join('')}</div>`, z = areaDe(f.area);
-  return `${f.id ? '' : ch('origen', [['nuevo','Ingreso nuevo'],['recibido','Lo recibí']]) + `<button class="btn ${f.trauma ? 'am' : 'sua'}" data-a="trauma">${f.trauma ? ic('ok') : ''}Politraumatizado${f.trauma ? '' : ': pedir 2 hematologías y Rx'}</button>`}
+  const ch = (k, op) => `<div class="chips">${op.map(([v, t, c]) => `<button class="chip ${c || ''} ${f[k] === v ? 'on' : ''}" data-a="setF" data-k="${k}" data-v="${v}">${t}</button>`).join('')}</div>`, z = areaDe(f.area), fuera = !f.id && f.sit !== 'activo', dxs = dxDe(f);
+  return `${f.id ? '' : `<span class="f" style="margin-top:0">¿Cómo está?</span>${ch('sit', SALIDAS)}${fuera ? `<p class="chico gris" style="margin-top:8px">Queda en su apartado y sale en el reporte. No ocupa sala.</p>` : `<div style="height:14px"></div>${ch('origen', [['nuevo','Ingreso nuevo'],['recibido','Lo recibí']])}<div class="paqs">${Object.entries(PAQUETES).map(([k, q]) => `<button class="btn ${f[k] ? 'am' : 'sua'}" data-a="paquete" data-k="${k}" aria-pressed="${!!f[k]}"><span>${f[k] ? ic('ok') : ''}${q.n}</span><small>${f[k] ? 'Pedido' : 'Pide'}: ${q.pide}</small></button>`).join('')}</div>`}`}
     <label class="f" for="f-n">Nombre y apellido</label><input class="i" id="f-n" data-f="nombre" autocomplete="off" placeholder="Vacío = sin identificar" value="${esc(f.nombre)}">
     <div class="tres" style="align-items:end"><div><label class="f" for="f-e">Edad</label><input class="i" id="f-e" data-f="edad" inputmode="numeric" maxlength="3" value="${esc(f.edad)}"></div><div>${ch('sexo', [['M','Masculino'],['F','Femenino']])}</div></div>
-    <span class="f">¿En qué sala está?</span>${ch('area', AREAS.map(a => [a.id, cap(a.c)]))}
-    <label class="f" for="f-c">Cama${z.camas ? ` (1 a ${z.camas})` : ''}</label><input class="i" id="f-c" data-f="cama" autocomplete="off" value="${esc(f.cama)}">
+    <span class="f">${fuera ? '¿En qué sala estaba? (opcional)' : '¿En qué sala está?'}</span>${ch('area', AREAS.map(a => [a.id, cap(a.c)]))}
+    ${fuera ? '' : `<label class="f" for="f-c">Cama${z.camas ? ` (1 a ${z.camas})` : ''}</label><input class="i" id="f-c" data-f="cama" autocomplete="off" value="${esc(f.cama)}">`}
     <label class="f" for="f-d">Diagnósticos (uno por línea)</label><textarea class="i" id="f-d" data-f="diagnostico">${esc(f.diagnostico)}</textarea>
-    <div class="chips fila" style="margin-top:8px">${DIAGNOSTICOS.map(d => `<button class="chip" data-a="dx" data-d="${esc(d)}">${cap(d)}</button>`).join('')}</div>
-    ${f.id ? '' : `<span class="f">Plan</span>${chipsPlan(f.plan)}`}
-    <span class="f">Estado</span>${ch('prioridad', Object.entries(PRIORIDADES).map(([k, t]) => [k, cap(t), k]))}
-    ${f.id ? '' : `<section class="panel p"><h2>Laboratorios y estudios</h2>${bloqueEst(f.est)}</section>`}
+    <div class="chips normal" style="margin-top:8px">${DIAGNOSTICOS.map(d => `<button class="chip ${dxs.includes(d) ? 'on' : ''}" data-a="dx" data-d="${esc(d)}">${cap(d)}</button>`).join('')}</div>
+    ${fuera ? `<label class="f" for="f-nr">Nota para el reporte (opcional)</label><textarea class="i" id="f-nr" data-f="notaRep">${esc(f.notaRep)}</textarea>${f.sit === 'fallecido' ? '<div class="chips normal" style="margin-top:8px"><button class="chip" data-a="sinSignos">Ingresa sin signos vitales</button></div>' : ''}` : ''}
+    ${f.id || fuera ? '' : `<span class="f">Plan</span>${chipsPlan(f.plan)}`}
+    ${fuera ? '' : `<span class="f">Estado</span>${ch('prioridad', Object.entries(PRIORIDADES).map(([k, t]) => [k, cap(t), k]))}`}
+    ${f.id || fuera ? '' : `<section class="panel p"><h2>Laboratorios y estudios</h2>${bloqueEst(f.est)}</section>`}
     <section class="panel p"><h2>Otros datos (opcional)</h2><label class="f" for="f-ci">Cédula</label><input class="i" id="f-ci" data-f="cedula" autocomplete="off" value="${esc(f.cedula)}">
       <label class="f" for="f-t">Teléfono</label><input class="i" id="f-t" type="tel" data-f="telefono" autocomplete="off" value="${esc(f.telefono)}">
       <label class="f" for="f-a">Antecedentes y alergias</label><textarea class="i" id="f-a" data-f="antecedentes">${esc(f.antecedentes)}</textarea>
@@ -311,7 +319,7 @@ function insertarEst(p, est){
   if (de('listo').length) log(p, 'anotó listo: ' + lista(de('listo')));
 }
 async function guardarForm(otro){
-  const f = S.f; if (!f.area) throw new ErrApp('Elige en qué sala está');
+  const f = S.f, fuera = !f.id && !esEsp(f) && f.sit !== 'activo'; if (!f.area && !fuera && !(f.id && !DB.get('pacientes', f.id).area)) throw new ErrApp('Elige en qué sala está');
   const edad = String(f.edad).trim() === '' ? null : parseInt(f.edad, 10); if (edad != null && !(edad >= 0 && edad <= 130)) throw new ErrApp('Revisa la edad');
   const d = new Date(f.ingreso), x = { nombre:U(f.nombre) || 'Sin identificar', edad, sexo:f.sexo || null, cedula:U(f.cedula) || null, telefono:U(f.telefono) || null, diagnostico:U(f.diagnostico) || null, antecedentes:U(f.antecedentes) || null,
     area:f.area, cama:U(f.cama) || null, prioridad:f.prioridad, trauma:f.trauma, origen:f.origen, ingreso:isNaN(d) ? new Date().toISOString() : d.toISOString() };
@@ -326,6 +334,12 @@ async function guardarForm(otro){
     if (!U(f.nombre) && !(f.hojas || []).length) throw new ErrApp('Escribe el nombre o toma la foto de la hoja');
     const p = DB.insert('pacientes', { guardia_id:S.guardia, historia_lista:false, estado:'activo', plan:[], ...x }); log(p, `${x.area === 'inter' ? 'recibió interconsulta' : 'anotó cura foránea'} de ${p.nombre}${p.cama ? `, ${p.cama}` : ''}`);
     await guardarHojas(p, f.hojas); S.f = null; atras(); toast(`${p.nombre}: guardado`); return;
+  }
+  if (fuera){
+    const p = DB.insert('pacientes', { guardia_id:S.guardia, historia_lista:false, plan:[], ...x, cama:null, trauma:false, prioridad:'estable', origen:'nuevo', estado:DEST_AP[f.sit] ? 'otro' : f.sit, destino:DEST_AP[f.sit] || null, egreso_at:new Date().toISOString() }), nota = U(f.notaRep).replace(/^NOTA:\s*/, '');
+    log(p, `anotó a ${p.nombre}${p.diagnostico ? ' con ' + dxCorto(p) : ''}: ${situacion(p)}`); if (nota) crear('notas', p, { texto:'NOTA: ' + nota });
+    if (otro){ S.f = nuevoForm(); pintar(); scrollTo(0, 0); $('#f-n').focus(); } else { S.f = null; S.pila.pop(); ir('paciente', { pid:p.id }); }
+    toast(`${p.nombre}: ${situacion(p).toLowerCase()}`); return;
   }
   const p = DB.insert('pacientes', { guardia_id:S.guardia, historia_lista:false, estado:'activo', plan:f.plan, ...x });
   log(p, `${x.origen === 'recibido' ? 'recibió' : 'ingresó'} a ${p.nombre}${p.diagnostico ? (p.diagnostico === 'POLITRAUMATIZADO' ? ', ' : ' con ') + dxCorto(p) + ',' : ''} en ${lugar(p)}`);
@@ -425,7 +439,7 @@ function hojaTraer(){
 }
 function traerPac(id){
   const o = DB.get('pacientes', id), g0 = DB.get('guardias', o.guardia_id), { id:_, created_at, created_by, updated_at, updated_by, destino, egreso_at, ...r } = o;
-  const p = DB.insert('pacientes', { ...r, guardia_id:S.guardia, origen:'recibido', estado:o.estado === 'operado' ? 'operado' : 'activo' }), ref = {};
+  const p = DB.insert('pacientes', { ...r, guardia_id:S.guardia, origen:'recibido', estado:'activo', diagnostico:o.estado === 'operado' ? U(R.diag(o).map(x => x.replace(/^\d+\.\s+/, '')).join('\n')) || null : o.diagnostico }), ref = {};
   const es = ests(id); if (es.length) DB.insert('estudios', es.map(e => { const n = uuid(); ref[e.id] = n; return { ...e, id:n, guardia_id:p.guardia_id, paciente_id:p.id, created_by:null }; }));
   const fs = fotosDe(id); if (fs.length) DB.insert('fotos', fs.map(f => ({ guardia_id:p.guardia_id, paciente_id:p.id, estudio_id:ref[f.estudio_id] || null, ruta:f.ruta, estudio:f.estudio, fecha:f.fecha, traida_de:f.traida_de || `${nombreDe(f.autor_id)}, ${fmtFH(f.created_at)}` })));
   const ns = DB.de('notas', id); if (ns.length) DB.insert('notas', ns.map(n => ({ guardia_id:p.guardia_id, paciente_id:p.id, texto:`${n.texto}\n(${nombreDe(n.autor_id)}, ${fmtFH(n.created_at)})` })));
@@ -582,7 +596,7 @@ const A = {
   traer:hojaTraer, traerPac:e => { const p = traerPac(e.dataset.id); pintar(); hojaTraer(); toast(`${p.nombre}: ya está en esta guardia`); },
   /* salas y pacientes */
   sala:e => ir('sala', { area:e.dataset.area }), filtro:e => ir('filtro', { k:e.dataset.k, t:FILTROS[e.dataset.k][0] }), apartado:e => ir('apartado', { k:e.dataset.k, t:cap(APARTADOS.find(x => x[0] === e.dataset.k)[1]) }), paciente:e => ir('paciente', { pid:e.dataset.id }),
-  nuevo:() => { if (!S.guardia) throw new ErrApp('Abre primero la guardia'); S.f = nuevoForm(vista().area || vista().k && vista().v === 'esp' && vista().k); ir('form'); },
+  nuevo:() => { if (!S.guardia) throw new ErrApp('Abre primero la guardia'); S.f = nuevoForm(vista().area || vista().k && vista().v === 'esp' && vista().k); if (vista().v === 'apartado' && SALIDAS.some(x => x[0] === vista().k)) S.f.sit = vista().k; ir('form'); },
   esp:e => ir('esp', { k:e.dataset.k }), nuevoEsp:e => { S.f = nuevoForm(e.dataset.k); ir('form'); },
   hojaCam:() => pedirFotos('form', null, true), hojaGal:() => pedirFotos('form', null, false), hojaQuitar:e => { const [h] = S.f.hojas.splice(+e.dataset.n, 1); URL.revokeObjectURL(h.url); repForm(); },
   /* reporte */
@@ -591,8 +605,9 @@ const A = {
   pestP:e => { vista().t = e.dataset.k; const y = scrollY; pintar(); scrollTo(0, y); },
   editar:() => { const p = P(); S.f = { ...nuevoForm(), ...Object.fromEntries(Object.entries(p).map(([k, v]) => [k, v == null ? '' : v])), ingreso:paraInput(p.ingreso) }; ir('form', { id:p.id }); },
   setF:e => { const f = S.f, { k, v } = e.dataset; f[k] = k === 'sexo' && f[k] === v ? '' : v; f.toco = true; repForm(); },
-  dx:e => { const f = S.f, d = e.dataset.d; f.diagnostico = f.diagnostico.trim() ? f.diagnostico.trim() + '\n' + d : d; f.toco = true; repForm(); },
-  trauma:() => { const f = S.f; f.trauma = !f.trauma; f.toco = true; if (f.trauma){ TRAUMA.forEach(([t, d]) => { if (!f.est[d]) f.est[d] = { tipo:t, estado:'pendiente' }; }); if (!f.diagnostico.trim()) f.diagnostico = 'POLITRAUMATIZADO'; if (f.prioridad === 'estable') f.prioridad = 'vigilar'; } else { TRAUMA.forEach(([, d]) => { if (f.est[d] && f.est[d].estado === 'pendiente') delete f.est[d]; }); if (f.diagnostico === 'POLITRAUMATIZADO') f.diagnostico = ''; } repForm(); },
+  dx:e => { const f = S.f, d = e.dataset.d, k = Object.keys(PAQUETES).find(x => PAQUETES[x].dx === d), l = dxDe(f), hay = l.includes(d); f.toco = true;
+    if (k && !f.id && f.sit === 'activo' && !!f[k] === hay) return paquete(k); f.diagnostico = (hay ? l.filter(x => x !== d) : l.concat(d)).join('\n'); if (k && hay) f[k] = false; repForm(); },
+  paquete:e => paquete(e.dataset.k), sinSignos:() => { S.f.notaRep = 'PACIENTE QUIEN INGRESA SIN SIGNOS VITALES'; S.f.toco = true; repForm(); },
   otrasRx:() => { S.otrasRx = true; vista().v === 'form' ? repForm() : hojaAgregar(); },
   ciclo:e => { const { d, t } = e.dataset; if (vista().v === 'form'){ cicloEst(S.f.est, d, t); S.f.toco = true; repForm(); } else { cicloEst(S.ag.est, d, t); hojaAgregar(); } },
   guardar:e => guardarForm(!!e.dataset.otro),
@@ -600,13 +615,13 @@ const A = {
   historia:e => { const p = e.dataset.id ? DB.get('pacientes', e.dataset.id) : P(), v = !p.historia_lista; DB.update('pacientes', p.id, { historia_lista:v, historia_por:v ? S.me.id : null, historia_at:v ? new Date().toISOString() : null }); const z = areaDe(p.area), E = esEsp(p); log(p, E ? `marcó la ${z.n.toLowerCase()}: ${(v ? z.si : z.no).toLowerCase()}` : v ? 'marcó la historia lista' : 'marcó la historia como pendiente'); repintar(); toast(E ? (v ? z.si : z.no) : v ? 'Historia lista' : 'Historia pendiente'); },
   copiarHist:() => { const p = P(); return copiar([`NOMBRE: ${p.nombre}`, p.cedula && `CÉDULA: ${p.cedula}`, p.edad != null && `EDAD: ${p.edad} AÑOS`, p.telefono && `TELÉFONO: ${p.telefono}`].filter(Boolean).join('\n') + '\n' + resumenPac(p).split('\n').slice(1).filter(x => !/^(HISTORIA|FOTOS):/.test(x)).join('\n').replace(/\*/g, ''), 'DATOS COPIADOS: PÉGALOS EN SURGYDOCS'); },
   mover:() => { S.mv = null; hojaMover(); }, mvArea:e => { S.mv = { area:e.dataset.v, cama:e.dataset.v === P().area ? P().cama || '' : '' }; hojaMover(); },
-  guardarMv:() => { const p = P(), de = lugar(p), x = { area:S.mv.area, cama:U(valor('mv-c')) || null }; if (esEsp(p) && !esEsp(x)) Object.assign(x, { historia_lista:false, historia_por:null, historia_at:null }); if (x.area !== p.area || x.cama !== p.cama){ DB.update('pacientes', p.id, x); log(p, `movió de ${de} a ${lugar(p)}`); toast(`Ahora en ${lugar(p).toLowerCase()}`); } cerrarHoja(); repintar(); },
+  guardarMv:() => { const p = P(), de = lugar(p), x = { area:S.mv.area, cama:U(valor('mv-c')) || null }; if (!x.area) throw new ErrApp('Elige la sala'); if (esEsp(p) && !esEsp(x)) Object.assign(x, { historia_lista:false, historia_por:null, historia_at:null }); if (x.area !== p.area || x.cama !== p.cama){ DB.update('pacientes', p.id, x); log(p, `movió de ${de} a ${lugar(p)}`); toast(`Ahora en ${lugar(p).toLowerCase()}`); } cerrarHoja(); repintar(); },
   plan:() => { S.pn = [...planDe(P())]; hojaPlan(); }, cicloPlan:e => { const f = vista().v === 'form', l = f ? S.f.plan : S.pn, d = e.dataset.d, i = l.indexOf(d); i < 0 ? l.push(d) : l.splice(i, 1); if (f){ S.f.toco = true; repForm(); } else hojaPlan(); },
   guardarPlan:() => { const p = P(), o = U(valor('pn-o')); if (o && !S.pn.includes(o)) S.pn.push(o); if (JSON.stringify(S.pn) !== JSON.stringify(planDe(p))){ DB.update('pacientes', p.id, { plan:S.pn }); log(p, S.pn.length ? 'plan: ' + lista(S.pn) : 'quitó el plan'); } cerrarHoja(); repintar(); },
   situacion:() => { const p = P(); hoja(`<h3>Situación de ${esc(p.nombre)}</h3><p class="chico gris" style="margin-top:6px">Pasa a su apartado con sus laboratorios, fotos e historial.</p>${APARTADOS.slice(0, 6).map(([k, , t]) => `<button class="op ${apDe(p) === k ? 'on' : ''}" data-a="situar" data-k="${k}"><i class="pto ap-${k}"></i><span>${cap(t)}</span></button>`).join('')}<div class="sub">Traslado u otro</div>${DESTINOS.map(d => `<button class="op ${p.estado === 'otro' && p.destino === d ? 'on' : ''}" data-a="situar" data-k="otro" data-d="${d}"><span>${cap(d)}</span></button>`).join('')}`); },
-  situar:e => { const { k, d } = e.dataset; if (k === 'operado') return hojaOperado(); cambiarSit({ estado:DEST_AP[k] ? 'otro' : k, destino:DEST_AP[k] || d || null, egreso_at:k === 'activo' ? null : new Date().toISOString() }); },
+  situar:e => { const { k, d } = e.dataset; if (k === 'operado') return hojaOperado(); if (k === 'activo' && !P().area) throw new ErrApp('Dile primero en qué sala está, con el botón Mover'); cambiarSit({ estado:DEST_AP[k] ? 'otro' : k, destino:DEST_AP[k] || d || null, egreso_at:k === 'activo' ? null : new Date().toISOString() }); },
   opCir:e => { $('#op-c').value = e.dataset.d; }, opSala:e => { S.op = e.dataset.v; const c = valor('op-c'), f = valor('op-f'), b = valor('op-b'); hojaOperado(); $('#op-c').value = c; $('#op-f').value = f; $('#op-b').value = b; },
-  guardarOp:() => { const p = P(), f = new Date(valor('op-f')), x = { estado:'operado', destino:null, egreso_at:null, cirugia:U(valor('op-c')) || null, operado_at:(isNaN(f) ? new Date() : f).toISOString(), plan:planDe(p).filter(y => y !== TURNO), area:S.op, cama:U(valor('op-b')) || null }; cambiarSit(x); },
+  guardarOp:() => { if (!S.op) throw new ErrApp('Elige en qué sala quedó'); const p = P(), f = new Date(valor('op-f')), x = { estado:'operado', destino:null, egreso_at:null, cirugia:U(valor('op-c')) || null, operado_at:(isNaN(f) ? new Date() : f).toISOString(), plan:planDe(p).filter(y => y !== TURNO), area:S.op, cama:U(valor('op-b')) || null }; cambiarSit(x); },
   async borrarPac(){ const p = P(); if (!await preguntar(`¿Eliminar para siempre a <b>${esc(p.nombre)}</b> con sus estudios, fotos e historial? Si se fue de alta, usa "cambiar situación".`, 'Eliminar', true)) return; const r = fotosDe(p.id).map(f => f.ruta); DB.remove('pacientes', p.id); DB.removeFiles(r); atras() || tab('salas'); toast('Paciente eliminado'); },
   /* estudios y notas */
   estudio:e => hojaEstudio(e.dataset.id), enHoras:e => { $('#e-h').value = paraInput(Date.now() + e.dataset.h * 3600e3); },
@@ -708,7 +723,7 @@ function semilla(){
   const pac = (gid, nombre, edad, sexo, area, cama, dx, prioridad, est, autor, hs, x) => { const p = DB.insert('pacientes', { guardia_id:gid, nombre, edad, sexo, area, cama, diagnostico:dx, prioridad, origen:'nuevo', estado:'activo', trauma:false, historia_lista:false, ingreso:h(hs), created_by:autor, ...x });
     est.forEach(([tipo, d, valores]) => crear('estudios', p, { tipo, descripcion:d, estado:valores ? 'listo' : 'pendiente', valores:valores || null, listo_por:valores ? autor : null, listo_at:valores ? h(hs - .5) : null, created_by:autor })); crear('actividad', p, { accion:`INGRESÓ A ${nombre} CON ${dx} EN ${lugar(p)}`, autor_id:autor, created_at:h(hs) }); return p; };
   pac(G1, 'PEDRO PÉREZ', 30, 'M', 'pab1', '', 'POLITRAUMATIZADO', 'critico', [['lab', HC1, { LEU:'14.2', HB:'12.1', HTO:'36', PLT:'210' }], ['lab', HC2], ['img','RX DE TÓRAX PA'], ['img','RX DE PELVIS CENTRADA EN PUBIS']], 'demo-3', 3, { trauma:true });
-  pac(G1, 'MARÍA PÉREZ', 24, 'F', 'tratamiento', '4', 'APENDICITIS AGUDA', 'vigilar', [['lab','HEMATOLOGÍA COMPLETA'], ['lab','EXAMEN DE ORINA']], 'demo-3', 2);
+  pac(G1, 'MARÍA PÉREZ', 24, 'F', 'tratamiento', '4', 'APENDICITIS AGUDA', 'vigilar', [['lab','HEMATOLOGÍA COMPLETA'], ['lab','UROANÁLISIS']], 'demo-3', 2);
   pac(G1, 'JOSÉ GÓMEZ', 52, 'M', 'obsh', '11', 'CÓLICO BILIAR', 'estable', [['lab','HEMATOLOGÍA COMPLETA', { LEU:'9.1', HB:'13.8' }], ['lab','GLICEMIA', { GLI:'98' }], ['lab','CREATININA', { CREA:'0.9' }]], 'demo-2', 6, { historia_lista:true, historia_por:'demo-2', historia_at:h(5), origen:'recibido' });
   pac(G0, 'CARMEN DÍAZ', 61, 'F', 'obsm', '7', 'OBSTRUCCIÓN INTESTINAL', 'vigilar', [['img','RX DE ABDOMEN', {}]], 'demo-2', 140);
 }

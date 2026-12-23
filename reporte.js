@@ -12,7 +12,7 @@ const oracion = (t, mayus = true) => {
 /* Un diagnóstico por línea. Lo anotado antes con los botones iba unido con " + " */
 const dxLineas = p => {
   const t = String(p.diagnostico || '').trim(); if (!t) return [];
-  if (!t.includes('\n') && t.includes(' + ')){ const l = t.split(' + '); if (l.some(x => DIAGNOSTICOS.includes(x.trim()) || x.trim() === 'POLITRAUMATIZADO')) return l.map(x => x.trim()); }
+  if (!t.includes('\n') && t.includes(' + ')){ const l = t.split(' + '); if (l.some(x => DIAGNOSTICOS.includes(x.trim()) || DX_ANTES.includes(x.trim()))) return l.map(x => x.trim()); }
   return t.split('\n').map(x => x.trim()).filter(Boolean);
 };
 const dxCorto = p => lista(dxLineas(p).map(x => x.replace(/^\d+(\.\d+)*[.)]?\s+/, '')));
@@ -51,7 +51,7 @@ const R = {
       const horas = (Date.now() - new Date(p.operado_at)) / 36e5, base = `POSTOPERATORIO ${horas >= 0 && horas <= 24 ? 'INMEDIATO ' : ''}DE ${p.cirugia || 'CIRUGÍA SIN ANOTAR'}`;
       l = [base + (l[0] ? ' POR ' + l[0].replace(/^\d+[.)]\s*/, '') : '')].concat(l.slice(1));
     }
-    else if (p.estado === 'operado' && Date.now() - new Date(p.operado_at || p.ingreso) > 864e5) l = l.map((x, i) => i ? x : x.replace(/OPERATORIO INMEDIATO /, 'OPERATORIO '));
+    else if (Date.now() - new Date(p.operado_at || p.ingreso) > 864e5) l = l.map((x, i) => i ? x : x.replace(/OPERATORIO INMEDIATO /, 'OPERATORIO '));
     return numerar(l).map(x => oracion(x));
   },
   plan(p){

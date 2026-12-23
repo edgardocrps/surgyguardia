@@ -24,13 +24,15 @@ const ESPECIALES = [
   { id:'cura', n:'CURA FORÁNEA', c:'CURA FORÁNEA', camas:0, col:'#A3461F', ic:'escudo', varios:'Curas foráneas', nuevo:'Anotar cura foránea', no:'Por hacer', si:'Hecha', hechas:'Hechas', nada:'Sin curas foráneas', ayuda:'Anota aquí las curas de pacientes que están en otros servicios.', pide:'¿En qué servicio está?', motivo:'Herida o diagnóstico (opcional)', falta:'Falta hacerla' },
 ];
 const SERVICIOS = ['MEDICINA INTERNA','NEUROCIRUGÍA','CARDIOLOGÍA','TRAUMATOLOGÍA','UROLOGÍA','GINECOLOGÍA','PEDIATRÍA','PSIQUIATRÍA','NEUMONOLOGÍA','UCI','6TO PISO'];
-const areaDe = id => AREAS.find(a => a.id === id) || ESPECIALES.find(a => a.id === id) || { id, n:id || 'SIN ÁREA', c:id || 'SIN ÁREA', camas:0, w:2 };
+const areaDe = id => AREAS.find(a => a.id === id) || ESPECIALES.find(a => a.id === id) || { id, n:id || 'SIN SALA', c:id || 'SIN SALA', camas:0, w:2, col:'#5E6677', ic:'archivo' };
 
 const PRIORIDADES = { critico:'CRÍTICO', vigilar:'VIGILAR', estable:'ESTABLE' };
 const ORDEN_PRI = { critico:0, vigilar:1, estable:2 };
 
-const DIAGNOSTICOS = ['APENDICITIS AGUDA','CÓLICO BILIAR','COLECISTITIS AGUDA','OBSTRUCCIÓN INTESTINAL','HERNIA COMPLICADA','DOLOR ABDOMINAL EN ESTUDIO',
-  'PANCREATITIS AGUDA','TRAUMA ABDOMINAL CERRADO','TRAUMA DE TÓRAX','HERIDA POR ARMA BLANCA','HERIDA POR ARMA DE FUEGO','ABSCESO','PIE DIABÉTICO','ENFERMEDAD ARTERIAL PERIFÉRICA','HEMORRAGIA DIGESTIVA','PERFORACIÓN DE VÍSCERA HUECA'];
+/* breves: se profundizan al hacer el ingreso */
+const DIAGNOSTICOS = ['APENDICITIS AGUDA','CÓLICO RENOURETERAL','CÓLICO BILIAR','POLITRAUMATIZADO','PIE DIABÉTICO','ENFERMEDAD ARTERIAL PERIFÉRICA','HERNIA INGUINAL','OBSTRUCCIÓN INTESTINAL','ABSCESO','PANCREATITIS AGUDA','SÍNDROME ICTÉRICO OBSTRUCTIVO'];
+/* los que ofrecían las versiones anteriores (para separar lo ya anotado con " + ") */
+const DX_ANTES = ['COLECISTITIS AGUDA','HERNIA COMPLICADA','DOLOR ABDOMINAL EN ESTUDIO','TRAUMA ABDOMINAL CERRADO','TRAUMA DE TÓRAX','HERIDA POR ARMA BLANCA','HERIDA POR ARMA DE FUEGO','HEMORRAGIA DIGESTIVA','PERFORACIÓN DE VÍSCERA HUECA'];
 
 /* Campos para anotar los valores de cada laboratorio: [clave, unidad] */
 const CAMPOS_LAB = [
@@ -48,7 +50,7 @@ const CAMPOS_LAB = [
 ];
 const camposDe = d => (CAMPOS_LAB.find(([re]) => re.test(d)) || [0, []])[1];
 
-const LABS = ['HEMATOLOGÍA COMPLETA','GLICEMIA','UREA','CREATININA','PT / PTT','EXAMEN DE ORINA','ELECTROLITOS','BILIRRUBINAS','TRANSAMINASAS','AMILASA / LIPASA','PCR','GASES ARTERIALES','TIPIAJE','HIV / VDRL','PRUEBA DE EMBARAZO'];
+const LABS = ['HEMATOLOGÍA COMPLETA','GLICEMIA','UREA','CREATININA','PT / PTT','UROANÁLISIS','ELECTROLITOS','BILIRRUBINAS','TRANSAMINASAS','AMILASA / LIPASA','PCR','GASES ARTERIALES','TIPIAJE','HIV / VDRL','PRUEBA DE EMBARAZO'];
 /* Rayos X que se ofrecen según el paciente. El resto queda detrás de "Otras Rx" */
 const RX_TRAUMA = ['RX DE CRÁNEO AP Y LATERAL','RX CERVICAL AP Y LATERAL','RX DE TÓRAX PA','RX DE PELVIS CENTRADA EN PUBIS'];
 const RX_GENERAL = ['RX DE ABDOMEN SIMPLE DE PIE'];
@@ -62,6 +64,11 @@ const VALS = ['TRAUMATOLOGÍA','NEUROCIRUGÍA','UROLOGÍA','MEDICINA INTERNA','G
 /* Lo que se le pide a todo politraumatizado al llegar (se puede quitar o agregar en el momento) */
 const HC1 = 'HEMATOLOGÍA Nº 1', HC2 = 'HEMATOLOGÍA Nº 2 (CONTROL)';
 const TRAUMA = [['lab', HC1], ['lab', HC2], ...RX_TRAUMA.map(d => ['img', d])];
+/* un toque anota el diagnóstico y pide lo que siempre se pide */
+const PAQUETES = {
+  trauma:{ dx:'POLITRAUMATIZADO', n:'Politraumatizado', pide:'2 hematologías y Rx', est:TRAUMA },
+  apen:{ dx:'APENDICITIS AGUDA', n:'Apendicitis', pide:'hematología y uroanálisis', est:[['lab','HEMATOLOGÍA COMPLETA'],['lab','UROANÁLISIS']] },
+};
 
 const TIPOS = { lab:'LABORATORIOS', img:'IMÁGENES', val:'VALORACIONES', otro:'OTROS PENDIENTES' };
 const TURNO = 'PENDIENTE TURNO QUIRÚRGICO';
@@ -70,6 +77,8 @@ const CIRUGIAS = ['APENDICECTOMÍA','COLECISTECTOMÍA','LAPAROTOMÍA EXPLORADORA
 /* Apartados de la guardia: [estado, título, texto al cambiarlo] */
 const APARTADOS = [['activo','SE MANTIENEN','SE MANTIENE'],['operado','OPERADOS','YA SE OPERÓ'],['contraopinion','CONTRA OPINIÓN MÉDICA','FIRMÓ CONTRA OPINIÓN MÉDICA'],['alta','ALTA MÉDICA','ALTA MÉDICA'],['fugado','FUGADOS','SE FUGÓ'],['fallecido','FALLECIDOS','FALLECIÓ'],['otro','TRASLADADOS','']];
 const DESTINOS = ['SUBIÓ A PISO','UCI','REFERIDO A OTRO CENTRO'];
+/* al ingresar: el que ya salió se anota para el reporte y no ocupa sala */
+const SALIDAS = [['activo','Se queda'],['contraopinion','Contra opinión'],['fugado','Se fugó'],['fallecido','Falleció']];
 /* fugado y fallecido se guardan como "otro" con su destino */
 const DEST_AP = { fugado:'FUGADO', fallecido:'FALLECIDO' };
 const apDe = p => p.estado === 'otro' ? Object.keys(DEST_AP).find(k => DEST_AP[k] === p.destino) || 'otro' : p.estado;
