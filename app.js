@@ -90,7 +90,9 @@ function abrirCarpeta(id, y){ S.guardia = DB.abierta = id; LS.set('sg_guardia', 
 /* ---------------- consultas ---------------- */
 const esEsp = p => ESPECIALES.some(a => a.id === p.area);
 const pacs = (gid = S.guardia) => DB.m.pacientes.filter(p => p.guardia_id === gid && !esEsp(p));
-const especiales = (k, gid = S.guardia) => DB.m.pacientes.filter(p => p.guardia_id === gid && (k ? p.area === k : esEsp(p))).sort((a, b) => a.created_at < b.created_at ? -1 : 1);
+/* interconsultas: sólo las que se reciben en esta guardia; las de la guardia anterior no se muestran. Las curas foráneas sí se mantienen */
+const interVieja = p => p.area === 'inter' && p.origen === 'recibido';
+const especiales = (k, gid = S.guardia) => DB.m.pacientes.filter(p => p.guardia_id === gid && (k ? p.area === k : esEsp(p)) && !interVieja(p)).sort((a, b) => a.created_at < b.created_at ? -1 : 1);
 const orden = (a, b) => ORDEN_PRI[a.prioridad] - ORDEN_PRI[b.prioridad] || (parseInt(a.cama) || 99) - (parseInt(b.cama) || 99) || (a.ingreso < b.ingreso ? -1 : 1);
 /* El operado sigue ocupando cama: cuenta en su sala, en pendientes y en la entrega */
 const enCama = p => p.estado === 'activo' || p.estado === 'operado';
@@ -375,7 +377,7 @@ function resumenPac(p, n){
 function textoEntrega(){
   const g = G(), l = activos(); let n = 0;
   const fuera = APARTADOS.slice(2).map(([k, t]) => { const x = pacs().filter(p => apDe(p) === k); return x.length ? `*${t} (${x.length})*\n${x.map(p => `${p.nombre}: ${dxCorto(p) || 'SIN DIAGNÓSTICO'}${k === 'otro' ? `, ${situacion(p)}` : ''}`).join('\n')}` : ''; });
-  return `*ENTREGA DE GUARDIA, CIRUGÍA GENERAL*\n${tituloG(g.fecha)} (${rangoG(g.fecha)})\n${pl(l.length, 'PACIENTE')}\n\n` + AREAS.map(z => { const x = l.filter(p => p.area === z.id); return x.length ? `*${z.n} (${x.length})*\n\n${x.map(p => resumenPac(p, ++n)).join('\n\n')}` : ''; }).concat(fuera, ESPECIALES.map(z => { const x = especiales(z.id).filter(p => z.id !== 'inter' || p.origen !== 'recibido'); return x.length ? `*${U(z.varios)} (${x.length})*\n${x.map(p => `${p.nombre}${p.edad != null ? `, ${p.edad} AÑOS` : ''}${p.cama ? ` (${p.cama})` : ''}: ${U(p.historia_lista ? z.si : z.no)}`).join('\n')}` : ''; })).filter(Boolean).join('\n\n');
+  return `*ENTREGA DE GUARDIA, CIRUGÍA GENERAL*\n${tituloG(g.fecha)} (${rangoG(g.fecha)})\n${pl(l.length, 'PACIENTE')}\n\n` + AREAS.map(z => { const x = l.filter(p => p.area === z.id); return x.length ? `*${z.n} (${x.length})*\n\n${x.map(p => resumenPac(p, ++n)).join('\n\n')}` : ''; }).concat(fuera, ESPECIALES.map(z => { const x = especiales(z.id); return x.length ? `*${U(z.varios)} (${x.length})*\n${x.map(p => `${p.nombre}${p.edad != null ? `, ${p.edad} AÑOS` : ''}${p.cama ? ` (${p.cama})` : ''}: ${U(p.historia_lista ? z.si : z.no)}`).join('\n')}` : ''; })).filter(Boolean).join('\n\n');
 }
 function vEntrega(){
   const g = G(), l = activos(), rep = `<button class="btn am rpt" data-a="reporte">${ic('archivo')}<span>Reporte de la emergencia<small>Se arma solo, listo para enviar</small></span>${ic('der')}</button>`;
@@ -440,7 +442,7 @@ function cambiarSit(x){ const p = P(), de = lugar(p), antes = p.estado; DB.updat
 /* Traer un paciente que sigue ingresado: copia la ficha con sus estudios y placas; la carpeta anterior no cambia */
 function hojaTraer(){
   const ya = new Set(pacs().concat(especiales()).map(p => norm(p.nombre) + '|' + (p.cedula || ''))), gs = guardiasGrupo().filter(g => g.id !== S.guardia).slice(0, 12);
-  const h = gs.map(g => { const l = pacs(g.id).concat(especiales(null, g.id).filter(p => !p.historia_lista)).filter(p => p.nombre === 'Sin identificar' || !ya.has(norm(p.nombre) + '|' + (p.cedula || ''))).sort(orden); return l.length ? `<h2 class="h">${cap(tituloG(g.fecha))}</h2>${l.map(p => `<button class="op" data-a="traerPac" data-id="${p.id}"><span>${esc(p.nombre)}<small>${esc([dxCorto(p), cap(areaDe(p.area).c)].filter(Boolean).join(', '))}</small></span>Traer</button>`).join('')}` : ''; }).join('');
+  const h = gs.map(g => { const l = pacs(g.id).concat(especiales('cura', g.id).filter(p => !p.historia_lista)).filter(p => p.nombre === 'Sin identificar' || !ya.has(norm(p.nombre) + '|' + (p.cedula || ''))).sort(orden); return l.length ? `<h2 class="h">${cap(tituloG(g.fecha))}</h2>${l.map(p => `<button class="op" data-a="traerPac" data-id="${p.id}"><span>${esc(p.nombre)}<small>${esc([dxCorto(p), cap(areaDe(p.area).c)].filter(Boolean).join(', '))}</small></span>Traer</button>`).join('')}` : ''; }).join('');
   hoja(`<h3>Traer de otra guardia</h3><p class="chico gris" style="margin-top:6px">Se copia con sus laboratorios y fotos. La carpeta anterior queda igual.</p>${h || '<div class="vacio"><b>No hay pacientes para traer</b></div>'}`);
 }
 function traerPac(id){

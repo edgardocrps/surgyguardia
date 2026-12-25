@@ -69,7 +69,7 @@ const R = {
     const o = { ...R.prefs(), ...R.grupos() }, dos = R.tipo() === 'entrega', ps = pacs().slice().sort(orden), en = ps.filter(enCama), ap = k => ps.filter(p => apDe(p) === k), limpia = t => String(t || '').split('\n').map(x => x.trim()).filter(x => x && !/:$/.test(x)).join('\n');
     const sec = (t, l, plan) => l.length || o.vacias ? `*${t}:*${l.length ? '\n\n' + l.map((p, i) => R.pac(p, i + 1, plan)).join('\n\n') : ''}` : '';
     let n = 0; const salas = R.ORDEN.map(areaDe).map(z => { const l = en.filter(p => p.area === z.id); return l.length || (o.vacias && z.id !== 'triaje') ? `*${z.n.replace('OBSERVACIÓN DE ', 'OBSERVACIÓN ')}:*${l.length ? '\n\n' + l.map(p => R.pac(p, ++n, true)).join('\n\n') : ''}` : ''; });
-    const corta = (t, k) => { const l = especiales(k).filter(p => k !== 'inter' || p.origen !== 'recibido'); return l.length || o.vacias ? `*${t}:*${l.length ? '\n' + l.map((p, i) => `${i + 1}. ${R.quien(p)}${p.cama ? ` (${oracion(p.cama)})` : ''}`).join('\n') : ''}` : ''; };
+    const corta = (t, k) => { const l = especiales(k); return l.length || o.vacias ? `*${t}:*${l.length ? '\n' + l.map((p, i) => `${i + 1}. ${R.quien(p)}${p.cama ? ` (${oracion(p.cama)})` : ''}`).join('\n') : ''}` : ''; };
     const ahora = new Date();
     return ['*HOSPITAL UNIVERSITARIO DR. ALFREDO VAN GRIEKEN*\n' + `*FECHA:* ${fmtF(isoLocal(ahora))}${o.hora ? `\n*HORA:* ${fmtHora(ahora)}` : ''}`,
       `*REPORTE REALIZADO POR:*\n${S.me.nombre}${R.ANIO[S.me.anio] ? '\n' + R.ANIO[S.me.anio] : ''}`,
@@ -84,7 +84,7 @@ const R = {
   /* lo que dejaría huecos en el reporte */
   faltan(){
     return pacs().map(p => [p, [p.sexo ? '' : 'sexo', p.edad == null ? 'edad' : '', p.diagnostico ? '' : 'diagnóstico', p.estado === 'activo' && !R.plan(p) ? 'plan' : '', p.estado === 'operado' && !p.cirugia ? 'cirugía' : ''].filter(Boolean)]).filter(([, l]) => l.length)
-      .concat(especiales().filter(p => p.area !== 'inter' || p.origen !== 'recibido').map(p => [p, [p.cama ? '' : 'servicio'].filter(Boolean)]).filter(([, l]) => l.length));
+      .concat(especiales().map(p => [p, [p.cama ? '' : 'servicio'].filter(Boolean)]).filter(([, l]) => l.length));
   },
 };
 function vReporte(){
