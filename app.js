@@ -78,11 +78,13 @@ const miembroDe = g => DB.m.miembros.find(x => x.grupo_id === g && x.perfil_id =
 const soyAdmin = () => { const m = miembroDe(S.grupo); return !!m && m.rol === 'admin' && m.estado === 'activo'; };
 const misGrupos = () => DB.m.grupos.filter(g => { const m = miembroDe(g.id); return m && m.estado === 'activo'; }).sort((a, b) => a.nombre < b.nombre ? -1 : 1);
 
-/* La guardia va de 8 AM a 8 AM: antes de las 8 todavía es la del día anterior */
-const fechaGuardia = (d = new Date()) => isoLocal(new Date(d.getTime() - 8 * 3600e3));
+/* De lunes a viernes la guardia va de 7:30 AM a 7:30 AM; sábado y domingo, de 8 AM a 8 AM. Antes de esa hora todavía es la del día anterior */
+const finde = f => [0, 6].includes(aFecha(f).getDay()), horaG = f => finde(f) ? '8 AM' : '7:30 AM', minG = f => finde(f) ? 480 : 450;
+const diaAntes = f => { const d = aFecha(f); d.setDate(d.getDate() - 1); return isoLocal(d); };
+const fechaGuardia = (d = new Date()) => { const f = isoLocal(d); return d.getHours() * 60 + d.getMinutes() < minG(f) ? diaAntes(f) : f; };
 const aFecha = iso => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); };
 const tituloG = f => `${DIAS[aFecha(f).getDay()]} ${f.slice(8, 10)}/${f.slice(5, 7)}`;
-const rangoG = f => { const s = aFecha(f); s.setDate(s.getDate() + 1); return `${f.slice(8, 10)}/${f.slice(5, 7)} 8 AM A ${p2(s.getDate())}/${p2(s.getMonth() + 1)} 8 AM`; };
+const rangoG = f => { const s = aFecha(f); s.setDate(s.getDate() + 1); return `${f.slice(8, 10)}/${f.slice(5, 7)} ${horaG(f)} A ${p2(s.getDate())}/${p2(s.getMonth() + 1)} ${horaG(f)}`; };
 const guardiasGrupo = () => DB.m.guardias.filter(g => g.grupo_id === S.grupo).sort((a, b) => a.fecha < b.fecha ? 1 : -1);
 const idGuardia = (grupo, fecha) => grupo.slice(0, 28) + fecha.replace(/-/g, '');   // mismo id si dos la abren a la vez
 function abrirCarpeta(id, y){ S.guardia = DB.abierta = id; LS.set('sg_guardia', id); if (y !== false) tab('salas'); if (!DEMO) DB.sync().catch(() => {}); }
@@ -145,7 +147,7 @@ function cabeza(v){
   if (v.v === 'sala'){ const z = areaDe(v.area), n = activos().filter(p => p.area === z.id).length; return `<header class="cab sala" ${sen(z.id)}>${volver}<div class="tit"><h1>${cap(z.n)}</h1><p>${pl(n, 'paciente')} de cirugía</p></div><span class="gran">${ic(z.ic)}</span></header>`; }
   if (v.v === 'esp'){ const z = areaDe(v.k), n = especiales(v.k).filter(p => !p.historia_lista).length; return `<header class="cab sala" ${sen(z.id)}>${volver}<div class="tit"><h1>${z.varios}</h1><p>${n ? `${n} ${z.no.toLowerCase()}` : 'Al día'}</p></div><span class="gran">${ic(z.ic)}</span></header>`; }
   const sol = soyAdmin() ? DB.m.miembros.filter(m => m.grupo_id === S.grupo && m.estado === 'pendiente').length : 0;
-  const t = { guardias:['Guardias', gr && persona(gr.nombre)], salas:[dia || 'Emergencia', g ? cap(rangoG(g.fecha)).replace(/am/g, 'AM') : ''], filtro:[v.t, dia], apartado:[v.t, dia], reporte:['Reporte', dia], recibir:['Cargar reporte', dia], verificar:['Verificar en cama', (x => `${x.ya.length} de ${x.ya.length + x.falta.length} verificados`)(verif())], form:[v.id ? 'Editar datos' : S.f && esEsp(S.f) ? areaDe(S.f.area).nuevo : 'Ingresar paciente', v.id ? '' : dia], pendientes:['Pendientes', dia], entrega:['Entrega', dia], historial:['Quién hizo qué', dia], mas:['Mi grupo', gr && persona(gr.nombre)], buscar:['Buscar paciente', gr && persona(gr.nombre)], turno:['Turno quirúrgico', dia], mes:['Resumen del mes', gr && persona(gr.nombre)], respaldo:['Fotos y respaldo', gr && persona(gr.nombre)] }[v.v];
+  const t = { guardias:['Guardias', gr && persona(gr.nombre)], salas:[dia || 'Emergencia', g ? rangoG(g.fecha).slice(6).replace(' A ', ' a ') : ''], filtro:[v.t, dia], apartado:[v.t, dia], reporte:['Reporte', dia], recibir:['Cargar reporte', dia], verificar:['Verificar en cama', (x => `${x.ya.length} de ${x.ya.length + x.falta.length} verificados`)(verif())], form:[v.id ? 'Editar datos' : S.f && esEsp(S.f) ? areaDe(S.f.area).nuevo : 'Ingresar paciente', v.id ? '' : dia], pendientes:['Pendientes', dia], entrega:['Entrega', dia], historial:['Quién hizo qué', dia], mas:['Mi grupo', gr && persona(gr.nombre)], buscar:['Buscar paciente', gr && persona(gr.nombre)], turno:['Turno quirúrgico', dia], mes:['Resumen del mes', gr && persona(gr.nombre)], respaldo:['Fotos y respaldo', gr && persona(gr.nombre)] }[v.v];
   return `<header class="cab">${S.pila.length > 1 || v.v === 'mas' ? (S.pila.length > 1 ? volver : '') : ''}<div class="tit"><h1>${esc(t[0])}</h1>${t[1] ? `<p>${esc(t[1])}</p>` : ''}</div>${TABS.includes(v.v) && v.v !== 'mas' ? (['salas','guardias'].includes(v.v) ? `<button class="red" data-a="buscar" aria-label="Buscar paciente">${ic('lupa')}</button>` : '') + hist + `<button class="avatar" data-a="tab" data-v="mas" aria-label="Mi grupo y mi cuenta">${esc(iniciales(S.me.nombre))}${sol ? `<u>${sol}</u>` : ''}</button>` : ''}</header>`;
 }
 function barra(cur){
@@ -194,7 +196,7 @@ function vGuardias(){
     const m = cap(`${MESES[+g.fecha.slice(5, 7) - 1]} ${g.fecha.slice(0, 4)}`), h = m !== mes ? `<h2 class="mes">${mes = m}</h2>` : '';
     const ps = pacs(g.id), n = ps.filter(p => p.origen === 'nuevo').length, ya = g.fecha === hoy, est = ya ? 'En curso' : g.entregada_at ? 'Entregada' : g.fecha > hoy ? 'Próxima' : 'Sin entregar';
     return h + `<button class="carp ${ya ? 'ya' : ''}" data-a="carpeta" data-id="${g.id}"><span class="dia"><b>${+g.fecha.slice(8, 10)}</b>${cap(DIAS[aFecha(g.fecha).getDay()]).slice(0, 3)}</span><span class="cu"><b>${pl(ps.length, 'paciente')}</b><small>${ps.length ? `${pl(n, 'ingreso', 'ingresos')}, ${pl(ps.length - n, 'recibido')}` : 'Carpeta vacía'}</small>${ps.length ? `<span class="tira">${APARTADOS.map(([k]) => { const c = ps.filter(p => apDe(p) === k).length; return c ? `<i class="ap-${k}" style="flex:${c}"></i>` : ''; }).join('')}</span>` : ''}</span><span class="et ${ya ? 'hoy' : g.entregada_at ? 'si' : ''}">${est}</span></button>`;
-  }).join('') : `<div class="vacio">${ic('carpeta')}<b>Todavía no hay guardias</b>Cada guardia es una carpeta con sus propios pacientes, de 8 AM a 8 AM.</div>`) + `<button class="btn sua" data-a="otraFecha">Crear guardia de otro día</button>`;
+  }).join('') : `<div class="vacio">${ic('carpeta')}<b>Todavía no hay guardias</b>Cada guardia es una carpeta con sus propios pacientes. Empieza a las 7:30 AM de lunes a viernes y a las 8 AM sábado y domingo.</div>`) + `<button class="btn sua" data-a="otraFecha">Crear guardia de otro día</button>`;
 }
 
 /* ---------------- salas ---------------- */
@@ -608,7 +610,7 @@ const A = {
   hacerAdmin:e => { const m = DB.get('miembros', e.dataset.id); DB.update('miembros', m.id, { rol:m.rol === 'admin' ? 'residente' : 'admin' }); cerrarHoja(); pintar(); },
   /* guardias */
   abrirGuardia:e => crearGuardia(e.dataset.f), carpeta:e => abrirCarpeta(e.dataset.id),
-  otraFecha:() => hoja(`<h3>Guardia de otro día</h3><label class="f" for="og">Día en que empieza (8 AM)</label><input class="i" id="og" type="date" value="${hoyISO()}"><button class="btn am" data-a="crearOtra">Abrir guardia</button>`),
+  otraFecha:() => hoja(`<h3>Guardia de otro día</h3><label class="f" for="og">Día en que empieza</label><input class="i" id="og" type="date" value="${hoyISO()}"><button class="btn am" data-a="crearOtra">Abrir guardia</button>`),
   crearOtra:() => { const f = valor('og'); if (!f) throw new ErrApp('Elige el día'); cerrarHoja(); crearGuardia(f); },
   entregada:() => { const g = G(); DB.update('guardias', g.id, { entregada_at:g.entregada_at ? null : new Date().toISOString() }); repintar(); toast(g.entregada_at ? 'Guardia entregada' : 'Guardia reabierta'); },
   async borrarGuardia(){ const g = G(), n = pacs().length; if (!await preguntar(`¿Eliminar para siempre la guardia <b>${tituloG(g.fecha).toLowerCase()}</b> con ${pl(n, 'Paciente')} y sus fotos? La pierde todo el grupo.`, 'Eliminar', true)) return; const r = DB.m.fotos.filter(f => f.guardia_id === g.id).map(f => f.ruta); DB.remove('guardias', g.id); DB.removeFiles(r); S.guardia = DB.abierta = null; tab('guardias'); toast('Guardia eliminada'); },
@@ -711,9 +713,9 @@ history.replaceState(null, '', location.href); history.pushState(null, '');
 addEventListener('popstate', () => { if (window.__atras()) history.pushState(null, ''); });
 
 /* ---------------- arranque ---------------- */
-function usarGrupo(id){ S.grupo = id; LS.set('sg_grupo', id); S.guardia = DB.abierta = null; const l = guardiasGrupo(), hoy = fechaGuardia(), prev = LS.get('sg_guardia', ''), finAyer = new Date().getHours() < 14 && new Date().getHours() >= 8;
+function usarGrupo(id){ S.grupo = id; LS.set('sg_grupo', id); S.guardia = DB.abierta = null; const l = guardiasGrupo(), hoy = fechaGuardia(), prev = LS.get('sg_guardia', ''), ah = new Date(), finAyer = ah.getHours() < 14 && isoLocal(ah) === hoy;
   /* abre la de hoy; si aún no existe y es la mañana de la entrega, la de ayer */
-  const ayer = fechaGuardia(new Date(Date.now() - 864e5)), g = l.find(x => x.fecha === hoy) || (finAyer && l.find(x => x.fecha === ayer && !x.entregada_at)) || l.find(x => x.id === prev && x.fecha >= hoy);
+  const ayer = diaAntes(hoy), g = l.find(x => x.fecha === hoy) || (finAyer && l.find(x => x.fecha === ayer && !x.entregada_at)) || l.find(x => x.id === prev && x.fecha >= hoy);
   if (g){ S.guardia = DB.abierta = g.id; S.pila = [{ v:'salas' }]; } else S.pila = [{ v:'guardias' }]; }
 function elegirGrupo(){ const l = misGrupos(); if (S.grupo && l.some(g => g.id === S.grupo)) return; if (!l.length){ S.grupo = S.guardia = DB.abierta = null; return; } const pref = LS.get('sg_grupo', ''); usarGrupo((l.find(g => g.id === pref) || l[0]).id); }
 function cerrarLocal(){ if (AV.nativo()){ AV.ult = null; Android.avisos('[]'); } RT.cerrar(); SB.setSess(null); S.me = S.grupo = S.guardia = null; S.auth = 'in'; S.pila = [{ v:'guardias' }]; cerrarHoja(); pintar(); }

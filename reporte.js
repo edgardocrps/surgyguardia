@@ -25,8 +25,8 @@ const R = {
   ANIO:{ R1:'Residente de 1er año de Cirugía General', R2:'Residente de 2do año de Cirugía General', R3:'Residente de 3er año de Cirugía General', R4:'Residente de 4to año de Cirugía General', ADJUNTO:'Adjunto de Cirugía General' },
   /* mismo orden del reporte del servicio */
   ORDEN:['obsh','obsm','aislamiento','shock','pab1','pab2','tratamiento','uce','obsq','recuperacion','uci','quirofano','parto','piso5','piso6','triaje'],
-  /* dos reportes: el de la entrega (8 AM, con los dos grupos) y el de la tarde o noche (un solo grupo) */
-  TIPOS:{ entrega:'Entrega 8 AM', tarde:'Tarde o noche' },
+  /* dos reportes: el de la entrega (en la mañana, con los dos grupos) y el de la tarde o noche (un solo grupo) */
+  TIPOS:{ entrega:'Entrega de guardia', tarde:'Tarde o noche' },
   tipo:() => S.rep && S.rep.tipo || (h => h >= 5 && h < 12 ? 'entrega' : 'tarde')(new Date().getHours()),
   equipoMio(){
     const o = ['ADJUNTO','R4','R3','R2','R1'], l = DB.m.miembros.filter(m => m.grupo_id === S.grupo && m.estado === 'activo').map(m => DB.get('perfiles', m.perfil_id)).filter(p => p && p.nombre);
