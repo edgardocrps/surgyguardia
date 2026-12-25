@@ -109,7 +109,9 @@ function vEsp(v){
 }
 function tarjetaEsp(p){
   const f = fotosDe(p.id), z = areaDe(p.area), r = p.historia_lista;
-  return `<button class="pac" ${sen(p.area)} data-a="paciente" data-id="${p.id}"><span class="hojita">${f.length ? imgFoto(f[0], p) : ic('cam')}</span><span class="cu"><b class="nom">${esc(p.nombre)}</b><span class="gris">${esc([quien(p).toLowerCase(), cap(p.cama)].filter(Boolean).join(', ') || 'sin edad')}</span>${p.diagnostico ? `<span class="dx">${esc(dxCorto(p))}</span>` : ''}<span class="tags"><i class="${r ? 'si' : 'vigilar'}">${r ? ic('ok') + z.si : z.no}</i></span><small>${aut(r ? p.historia_por : p.created_by)}, ${fmtFH(r ? p.historia_at : p.created_at)}</small></span></button>`;
+  return `<section class="pac esp" ${sen(p.area)}><button class="hojita" data-a="${f.length ? 'verFoto' : 'hojaEsp'}" data-id="${f.length ? f[0].id : p.id}" aria-label="${f.length ? 'Ver la hoja' : 'Subir foto de la hoja'} de ${esc(p.nombre)}">${f.length ? imgFoto(f[0], p) : `<span>${ic('camMas')}Subir hoja</span>`}</button>
+    <button class="cu" data-a="paciente" data-id="${p.id}"><b class="nom">${esc(p.nombre)}</b><span class="gris">${esc([quien(p).toLowerCase(), cap(p.cama)].filter(Boolean).join(', ') || 'sin edad')}</span>${p.diagnostico ? `<span class="dx">${esc(dxCorto(p))}</span>` : ''}<small>Recibida: ${aut(p.created_by)}, ${fmtFH(p.created_at)}</small></button>
+    <div class="resp-e ${r ? 'si' : ''}"><span><b>${r ? ic('ok') + z.si : z.no}</b>${r ? `<small>${aut(p.historia_por)}, ${fmtFH(p.historia_at)}</small>` : ''}</span>${r ? '' : `<button data-a="historia" data-id="${p.id}">${z.marcar}</button>`}</div></section>`;
 }
 function vFormEsp(f){
   const z = areaDe(f.area), ch = (k, op) => `<div class="chips normal">${op.map(([v, t]) => `<button class="chip ${f[k] === v ? 'on' : ''}" data-a="setF" data-k="${k}" data-v="${esc(v)}">${esc(t)}</button>`).join('')}</div>`;
