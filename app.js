@@ -226,12 +226,15 @@ function vFiltro(v){ const l = activos().filter(FILTROS[v.k][1]); return l.lengt
 function vApartado(v){ const l = pacs().filter(p => apDe(p) === v.k).sort(orden); return l.length ? (v.k === 'activo' || v.k === 'operado' ? porSala(l, p => tarjeta(p)) : l.map(p => tarjeta(p, true)).join('')) : nadie('Los pacientes llegan aquí al cambiar su situación en la ficha.'); }
 
 /* ---------------- paciente ---------------- */
+/* fotos de un estudio: las que se subieron desde él o con su mismo nombre */
+const fotosEst = e => fotosDe(e.paciente_id).filter(f => f.estudio_id === e.id || !f.estudio_id && f.estudio === e.descripcion);
 function filaEst(e){
+  const ft = fotosEst(e), uf = ft[ft.length - 1];
   const listo = e.estado === 'listo', tarde = !listo && e.hora && new Date(e.hora) < new Date(), v = camposDe(e.descripcion).filter(([k]) => e.valores && e.valores[k]);
   return `<div class="est ${e.estado}"><button class="ck" data-a="marcar" data-id="${e.id}" aria-label="${listo ? 'Volver a pendiente' : 'Marcar listo'}: ${esc(cap(e.descripcion))}"><i>${listo ? ic('ok') : ''}</i></button>
     <button class="cu" data-a="estudio" data-id="${e.id}"><b>${esc(e.descripcion)}</b>${v.length || e.resultado ? `<span class="vals">${v.map(([k, u]) => `<span><small>${k}</small><b>${esc(e.valores[k])}</b><small>${u}</small></span>`).join('')}${e.resultado ? `<span class="res">${esc(e.resultado)}</span>` : ''}</span>` : ''}
     <small class="${tarde ? 'tarde' : listo ? '' : 'espera'}">${listo ? `${aut(e.listo_por)}, ${fmtFH(e.listo_at)}` : e.hora ? `${tarde ? 'Ya tocaba a las' : 'Pendiente para las'} ${fmtHora(e.hora)}` : 'Pendiente'}</small></button>
-    <button class="subef ${DB.m.fotos.some(f => f.estudio_id === e.id) ? 'ya' : ''}" data-a="fotoEst" data-id="${e.id}" aria-label="Subir foto de ${esc(cap(e.descripcion))}">${ic('camMas')}</button></div>`;
+    ${uf ? `<button class="minif" data-a="verFoto" data-id="${uf.id}" aria-label="Ver foto de ${esc(cap(e.descripcion))}">${imgFoto(uf, DB.get('pacientes', e.paciente_id))}${ft.length > 1 ? `<u>${ft.length}</u>` : ''}</button>` : `<button class="subef" data-a="fotoEst" data-id="${e.id}" aria-label="Subir foto de ${esc(cap(e.descripcion))}">${ic('camMas')}</button>`}</div>`;
 }
 const imgFoto = (f, p) => { const u = ROT.listo(f, p); return u ? `<img src="${u}" alt="">` : `<span data-foto="${f.id}">cargando…</span>`; };
 function gridFotos(p, l, acc = 'verFoto', sel){ return `<div class="fotos">${l.map(f => `<button class="foto ${sel && sel.has(f.id) ? 'sel' : ''}" data-a="${acc}" data-id="${f.id}"><span class="im">${imgFoto(f, p)}</span><b>${esc(f.estudio)}</b><small>${esc(f.traida_de || `${persona(nombreDe(f.autor_id))}, ${fmtFH(f.created_at)}`)}</small></button>`).join('')}</div>`; }
@@ -418,8 +421,8 @@ function preguntar(msg, si, malo){ const r = $('#dlg-root'); r.innerHTML = `<div
 function cerrarDlg(v){ const r = $('#dlg-root'); r.classList.remove('open'); r.innerHTML = ''; if (dlgR){ const f = dlgR; dlgR = null; f(v); } }
 
 function hojaEstudio(id){
-  const e = DB.get('estudios', id); S.ed = { id, valores:{ ...(e.valores || {}) } };
-  hoja(`<h3>${esc(e.descripcion)}</h3>${e.tipo === 'lab' && camposDe(e.descripcion).length ? `<span class="f">Valores</span>${inputsVal(e.descripcion, e.valores, '')}` : ''}
+  const e = DB.get('estudios', id), ft = fotosEst(e); S.ed = { id, valores:{ ...(e.valores || {}) } };
+  hoja(`<h3>${esc(e.descripcion)}</h3>${ft.length ? `<div style="margin-top:14px">${gridFotos(DB.get('pacientes', e.paciente_id), ft)}</div>` : ''}<button class="btn sua" data-a="fotoEst" data-id="${id}">${ic('camMas')}${ft.length ? 'Subir otra foto' : 'Subir foto'}</button>${e.tipo === 'lab' && camposDe(e.descripcion).length ? `<span class="f">Valores</span>${inputsVal(e.descripcion, e.valores, '')}` : ''}
     <label class="f" for="e-r">Resultado u observación</label><textarea class="i" id="e-r">${esc(e.resultado || '')}</textarea>
     ${e.estado === 'pendiente' ? `<label class="f" for="e-h">¿A qué hora toca? (opcional)</label><div class="chips" style="margin-bottom:8px">${[1, 2, 4, 6].map(h => `<button class="chip" data-a="enHoras" data-h="${h}">en ${h} H</button>`).join('')}</div><input class="i" id="e-h" type="datetime-local" value="${e.hora ? paraInput(e.hora) : ''}">` : ''}
     ${e.estado === 'pendiente' ? '<button class="btn am" data-a="guardarEst" data-listo="1">Marcar listo</button><button class="btn sua" data-a="guardarEst">Guardar y dejar pendiente</button>' : '<button class="btn am" data-a="guardarEst">Guardar</button>'}
