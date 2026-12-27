@@ -26,6 +26,7 @@ const IC = {
  "carpeta": "<path d=\"M3 7a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/>",
  "entrega": "<path d=\"M22 2 11 13M22 2l-7 20-4-9-9-4z\"/>",
  "historial": "<path d=\"M3 12a9 9 0 1 0 3-6.7L3 8\"/><path d=\"M3 3v5h5M12 7v5l4 2\"/>",
+ "gota": "<path d=\"M12 2.7s6.5 7 6.5 11.8a6.5 6.5 0 0 1-13 0C5.500 9.700 12 2.700 12 2.700z\"/>",
  "lupa": "<circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"m21 21-5-5\"/>",
  "sube": "<path d=\"M12 19V5M6 11l6-6 6 6\"/>",
  "baja": "<path d=\"M12 5v14M6 13l6 6 6-6\"/>",
@@ -102,7 +103,7 @@ const activos = () => pacs().filter(enCama).sort(orden);
 const RE_TURNO = /^TURNO Nº \d+$/;   // orden en el turno quirúrgico: no se muestra como plan
 const planDe = p => Array.isArray(p.plan) ? p.plan.filter(x => !RE_TURNO.test(x)) : [];
 const situacion = p => ({ operado:`OPERADO${p.cirugia ? ': ' + p.cirugia : ''}`, contraopinion:'FIRMÓ CONTRA OPINIÓN MÉDICA', alta:'ALTA MÉDICA', otro:p.destino || 'TRASLADADO' }[p.estado] || 'SE MANTIENE');
-const ests = pid => DB.de('estudios', pid).sort((a, b) => a.created_at < b.created_at ? -1 : 1);
+const ests = pid => DB.de('estudios', pid).filter(e => !esReg(e)).sort((a, b) => a.created_at < b.created_at ? -1 : 1);
 const pends = pid => ests(pid).filter(e => e.estado === 'pendiente');
 const fotosDe = pid => DB.de('fotos', pid).sort((a, b) => a.created_at < b.created_at ? -1 : 1);
 const quien = p => [p.edad != null ? `${p.edad} años` : '', p.sexo === 'M' ? 'Masculino' : p.sexo === 'F' ? 'Femenino' : ''].filter(Boolean).join(', ');
@@ -217,7 +218,7 @@ function anillo(p){ const l = ests(p.id); if (!l.length) return ''; const h = l.
 function tarjeta(p, conSala){
   const f = pends(p.id), nf = fotosDe(p.id).length, fuera = !enCama(p), z = areaDe(p.area), pn = planDe(p);
   return `<button class="pac ${fuera ? 'fuera' : ''}" ${sen(p.area)} data-a="paciente" data-id="${p.id}"><span class="lug">${p.cama ? `<small>${/^\d+$/.test(p.cama) ? 'Cama' : ''}</small><b>${esc(p.cama)}</b>` : ic(z.ic)}</span><span class="cu"><b class="nom">${esc(p.nombre)}</b><span class="gris">${esc(quien(p).toLowerCase() || 'sin edad')}${conSala ? ', ' + cap(z.c).toLowerCase() : ''}</span><span class="dx">${esc(dxCorto(p) || 'SIN DIAGNÓSTICO')}</span>
-    ${p.estado !== 'activo' ? `<span class="chico">${esc([situacion(p), fmtFH(p.estado === 'operado' ? p.operado_at : p.egreso_at)].filter(Boolean).join(', '))}</span>` : ''}${pn.length && !fuera ? `<span class="chico">Plan: ${esc(lista(pn.map(cap)))}</span>` : ''}${!fuera && f.length ? `<span class="falta">Falta: ${esc(lista(f.map(e => cap(e.descripcion))))}</span>` : ''}
+    ${p.estado !== 'activo' ? `<span class="chico">${esc([situacion(p), fmtFH(p.estado === 'operado' ? p.operado_at : p.egreso_at)].filter(Boolean).join(', '))}</span>` : ''}${pn.length && !fuera ? `<span class="chico">Plan: ${esc(lista(pn.map(cap)))}</span>` : ''}${!fuera && diasCorto(p) ? `<span class="chico">${esc(cap(diasCorto(p)))}</span>` : ''}${!fuera && f.length ? `<span class="falta">Falta: ${esc(lista(f.map(e => cap(e.descripcion))))}</span>` : ''}
     <span class="tags">${p.prioridad !== 'estable' && !fuera ? `<i class="${p.prioridad}">${cap(PRIORIDADES[p.prioridad])}</i>` : ''}${p.estado === 'operado' ? '<i class="op">Operado</i>' : ''}<i class="${p.historia_lista ? 'si' : 'no'}">${ic('archivo')}${p.historia_lista ? 'Historia lista' : 'Falta historia'}</i>${nf ? `<i>${ic('galeria')}${nf}</i>` : ''}</span></span>${fuera ? '' : anillo(p)}</button>`;
 }
 function vSala(v){ const l = activos().filter(p => p.area === v.area); return l.length ? l.map(p => tarjeta(p)).join('') : `<div class="vacio">${ic(areaDe(v.area).ic)}<b>Sin pacientes de cirugía</b>Toca el botón + para agregar uno en esta sala.</div>`; }
@@ -266,9 +267,10 @@ function pestDatos(p){
   const z = areaDe(p.area), E = esEsp(p), fh = E ? fotosDe(p.id) : [];
   return `${fh.length ? `<div class="hojaG">${gridFotos(p, fh)}</div>` : E ? `<button class="btn am" style="margin:0 0 14px" data-a="hojaEsp" data-id="${p.id}">${ic('camMas')}Subir foto de la hoja</button>` : ''}<button class="inter ${p.historia_lista ? 'on' : ''}" data-a="historia" role="switch" aria-checked="${p.historia_lista}">${ic('archivo')}<span><b>${E ? (p.historia_lista ? z.si : z.falta) : p.historia_lista ? 'Historia lista' : 'Falta la historia'}</b><small>${p.historia_lista ? `${aut(p.historia_por)}, ${fmtFH(p.historia_at)}` : 'Toca cuando esté hecha'}</small></span><i></i></button>
     ${E ? '' : `<button class="btn sua" style="margin-top:8px" data-a="copiarHist">${ic('copiar')}Copiar datos para SurgyDocs</button>`}
-    ${E ? '' : pnResumen(p)}
+    ${E ? '' : pnDias(p) + pnResumen(p)}
     <section class="panel p"><h2><span>Plan</span><button class="mini" data-a="plan">${ic('editar')}Cambiar</button></h2>${pn.length ? `<div class="plan">${pn.map(x => `<span class="${x === TURNO ? 'turno' : ''}">${esc(cap(x))}</span>`).join('')}</div>` : '<p class="gris">Sin plan anotado.</p>'}
       ${E ? '' : `<button class="sit ap-${apDe(p)}" data-a="situacion"><span><small>Situación</small><b>${esc(p.estado === 'operado' ? 'Operado' : cap(situacion(p)))}</b>${p.estado === 'activo' ? '' : `<small>${esc([p.estado === 'operado' && p.cirugia, fmtFH(p.estado === 'operado' ? p.operado_at : p.egreso_at)].filter(Boolean).join(', '))}</small>`}</span>Cambiar</button>`}</section>
+    ${E ? '' : pnSignos(p) + pnBalance(p)}
     ${sec('lab', 'tubo')}${sec('img', 'escaneo')}${sec('val', 'esteto')}${sec('otro', 'reloj')}
     <section class="panel p"><h2><span>Ingreso</span></h2><dl>${[[delReporte(p) ? 'Recibido' : 'Ingreso', fmtFH(p.ingreso)], [p.origen === 'recibido' ? 'Lo recibió' : 'Lo ingresó', persona(nombreDe(p.created_by))], ['Cédula', p.cedula], ['Teléfono', p.telefono], ['Antecedentes', p.antecedentes]].filter(x => x[1]).map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl></section>
     <button class="btn pel" data-a="borrarPac">${ic('borrar')}Eliminar paciente</button>`;
@@ -381,7 +383,7 @@ function resumenPac(p, n){
   const l = ests(p.id), li = l.filter(e => e.estado === 'listo'), pe = l.filter(e => e.estado === 'pendiente'), nt = DB.de('notas', p.id).sort((a, b) => a.created_at < b.created_at ? -1 : 1), t = k => li.filter(e => e.tipo === k).map(e => e.descripcion + (valsTxt(e) ? ` (${valsTxt(e)})` : ''));
   const ft = [...new Set(fotosDe(p.id).map(f => f.estudio))], ev = evolucion(p.id);
   return [`*${n ? n + '. ' : ''}${p.nombre}*${p.edad != null ? `, ${p.edad} AÑOS` : ''}${p.cama ? `, ${camaTxt(p)}` : ''}${p.prioridad !== 'estable' ? ` — ${PRIORIDADES[p.prioridad]}` : ''}`,
-    `${esEsp(p) ? 'MOTIVO' : 'IDX'}: ${dxLineas(p).length > 1 && !dxLineas(p).some(x => conNumero.test(x)) ? dxCorto(p) : dxLineas(p).join('\n') || (esEsp(p) ? 'SIN ANOTAR' : 'SIN DIAGNÓSTICO')}`, `${esEsp(p) ? 'RECIBIDA' : delReporte(p) ? 'RECIBIDO' : 'INGRESO'}: ${fmtFH(p.ingreso)}`, p.estado === 'operado' && `*${situacion(p)}*${p.operado_at ? ` (${fmtFH(p.operado_at)})` : ''}`, p.antecedentes && `ANTECEDENTES: ${p.antecedentes}`, t('lab').length && `LABORATORIOS: ${lista(t('lab'))}`, ev.length && `EVOLUCIÓN: ${ev.join(' · ')}`, t('img').length && `IMÁGENES: ${lista(t('img'))}`,
+    `${esEsp(p) ? 'MOTIVO' : 'IDX'}: ${dxLineas(p).length > 1 && !dxLineas(p).some(x => conNumero.test(x)) ? dxCorto(p) : dxLineas(p).join('\n') || (esEsp(p) ? 'SIN ANOTAR' : 'SIN DIAGNÓSTICO')}`, `${esEsp(p) ? `RECIBIDA: ${fmtFH(p.ingreso)}` : p.origen === 'recibido' && ingDe(p) ? `INGRESO: ${verF(ingDe(p))}` : `${delReporte(p) ? 'RECIBIDO' : 'INGRESO'}: ${fmtFH(p.ingreso)}`}`, p.estado === 'operado' && `*${situacion(p)}*${p.operado_at ? ` (${fmtFH(p.operado_at)})` : ''}`, ...lineasControl(p), p.antecedentes && `ANTECEDENTES: ${p.antecedentes}`, t('lab').length && `LABORATORIOS: ${lista(t('lab'))}`, ev.length && `EVOLUCIÓN: ${ev.join(' · ')}`, t('img').length && `IMÁGENES: ${lista(t('img'))}`,
     t('val').length && lista(t('val')), t('otro').length && `HECHO: ${lista(t('otro'))}`, planDe(p).length && `PLAN: ${lista(planDe(p))}`, pe.length && `*PENDIENTE:* ${lista(pe.map(e => e.descripcion + (e.hora ? ` (${fmtHora(e.hora)})` : '')))}`, esEsp(p) ? U(p.historia_lista ? areaDe(p.area).si : areaDe(p.area).no) : `HISTORIA: ${p.historia_lista ? 'LISTA' : 'PENDIENTE'}`,
     ft.length && `FOTOS: ${lista(ft)}`, nt.length && `NOTAS: ${nt.map(x => x.texto).join(' / ')}`].filter(Boolean).join('\n');
 }
@@ -458,10 +460,11 @@ function hojaTraer(){
 }
 function traerPac(id){
   const o = DB.get('pacientes', id), g0 = DB.get('guardias', o.guardia_id), { id:_, created_at, created_by, updated_at, updated_by, destino, egreso_at, ...r } = o;
-  const p = DB.insert('pacientes', { ...r, guardia_id:S.guardia, origen:'recibido', estado:'activo', diagnostico:o.estado === 'operado' ? U(R.diag(o).map(x => x.replace(/^\d+\.\s+/, '')).join('\n')) || null : o.diagnostico }), ref = {};
-  const es = ests(id); if (es.length) DB.insert('estudios', es.map(e => { const n = uuid(); ref[e.id] = n; return { ...e, id:n, guardia_id:p.guardia_id, paciente_id:p.id, created_by:null }; }));
+  const p = DB.insert('pacientes', { ...r, guardia_id:S.guardia, origen:'recibido', estado:'activo', operado_at:cxPropia(o) ? o.operado_at : null, diagnostico:o.estado === 'operado' ? U(R.diag(o).map(x => x.replace(/^\d+\.\s+/, '')).join('\n')) || null : o.diagnostico }), ref = {};
+  const es = DB.de('estudios', id); if (es.length) DB.insert('estudios', es.map(e => { const n = uuid(); ref[e.id] = n; return { ...e, id:n, guardia_id:p.guardia_id, paciente_id:p.id, created_by:null }; }));
   const fs = fotosDe(id); if (fs.length) DB.insert('fotos', fs.map(f => ({ guardia_id:p.guardia_id, paciente_id:p.id, estudio_id:ref[f.estudio_id] || null, ruta:f.ruta, estudio:f.estudio, fecha:f.fecha, traida_de:f.traida_de || `${nombreDe(f.autor_id)}, ${fmtFH(f.created_at)}` })));
   const ns = DB.de('notas', id); if (ns.length) DB.insert('notas', ns.map(n => ({ guardia_id:p.guardia_id, paciente_id:p.id, texto:`${n.texto}\n(${nombreDe(n.autor_id)}, ${fmtFH(n.created_at)})` })));
+  if (o.origen === 'nuevo' && !esEsp(o)) guardarReg(p, 'fe', { ing:ingDe(o) });   // aquí ya no es ingreso nuevo: se guarda cuándo ingresó de verdad
   log(p, `trajo a ${p.nombre} de la guardia ${tituloG(g0.fecha)}`); return p;
 }
 
@@ -678,7 +681,7 @@ const A = {
 };
 function crearGuardia(f){ const id = idGuardia(S.grupo, f); if (!DB.get('guardias', id)) DB.insert('guardias', { id, grupo_id:S.grupo, fecha:f }); abrirCarpeta(id); }
 
-Object.assign(A, A_RECIBIR, A_EXTRAS);
+Object.assign(A, A_RECIBIR, A_EXTRAS, A_CONTROL);
 document.addEventListener('click', e => { const el = e.target.closest('[data-a]'); if (!el || el.disabled) return; const f = A[el.dataset.a]; if (f) run(async () => f(el)); });
 document.addEventListener('input', e => {
   const t = e.target, d = t.dataset;
