@@ -89,8 +89,8 @@ const svTxt = v => svLista(v).map(([n, x, u]) => `${n}: ${x}${u === '%' ? '%' : 
 const esDiabetico = p => /DIAB[EÉ]T|\bDM\s*(I{1,2}|[12]|TIPO)?\b/.test(`${p.diagnostico || ''} ${p.antecedentes || ''}`);
 function pnSignos(p){
   const l = regs(p.id, 'sv').reverse(), u = l[0], v = u && u.valores, mas = l.slice(1), ver = vista().sv ? mas : mas.slice(0, 5), col = [['TA','TA']].concat(SV.map(([k, n]) => [k, n === 'GLICEMIA' ? 'GLIC' : n])).filter(([k]) => ver.some(e => k === 'TA' ? e.valores.TAS : e.valores[k] != null));
-  return `<section class="panel p"><h2>${ic('pulso')}<span>Signos vitales</span><button class="mini" data-a="svNuevo">${ic('mas')}Agregar</button></h2>${u ? `<button class="ult" data-a="svEditar" data-id="${u.id}"><span class="vals">${svLista(v).map(([n, x, un]) => `<span><small>${n}</small><b>${x}</b><small>${un.replace('CMH2O', 'cmH2O').replace('MMHG', 'mmHg').replace('MG/DL', 'mg/dl').replace('LPM', 'lpm').replace('RPM', 'rpm')}</small></span>`).join('')}</span><small>${fmtFH(u.hora)}, ${aut(u.listo_por)}</small></button>` : '<p class="gris">Nada anotado.</p>'}
-    ${mas.length ? `<div class="tsv"><table><tr><th>Anteriores</th>${col.map(([, n]) => `<th>${n}</th>`).join('')}</tr>${ver.map(e => `<tr data-a="svEditar" data-id="${e.id}"><td><button>${fmtFH(e.hora)}</button></td>${col.map(([k]) => `<td>${k === 'TA' ? taT(e.valores) : e.valores[k] == null ? '' : coma(e.valores[k])}</td>`).join('')}</tr>`).join('')}</table></div>${mas.length > 5 ? `<button class="mini" data-a="svTodos">${vista().sv ? 'Ver menos' : `Ver los ${mas.length} anteriores`}</button>` : ''}` : ''}</section>`;
+  return `<section class="panel p"><h2>${ic('pulso')}<span>Signos vitales</span><button class="mini" data-a="svNuevo">${ic('mas')}Nueva toma</button></h2>${u ? `<button class="ult" data-a="svEditar" data-id="${u.id}"><span class="vals">${svLista(v).map(([n, x, un]) => `<span><small>${n}</small><b>${x}</b><small>${un.replace('CMH2O', 'cmH2O').replace('MMHG', 'mmHg').replace('MG/DL', 'mg/dl').replace('LPM', 'lpm').replace('RPM', 'rpm')}</small></span>`).join('')}</span><small>${fmtFH(u.hora)}, ${aut(u.listo_por)}</small></button>` : '<p class="gris">Nada anotado. Puedes anotar varias tomas en el día.</p>'}
+    ${mas.length ? `<div class="tsv"><table><tr><th>Tomas anteriores</th>${col.map(([, n]) => `<th>${n}</th>`).join('')}</tr>${ver.map(e => `<tr data-a="svEditar" data-id="${e.id}"><td><button>${fmtFH(e.hora)}</button></td>${col.map(([k]) => `<td>${k === 'TA' ? taT(e.valores) : e.valores[k] == null ? '' : coma(e.valores[k])}</td>`).join('')}</tr>`).join('')}</table></div>${mas.length > 5 ? `<button class="mini" data-a="svTodos">${vista().sv ? 'Ver menos' : `Ver los ${mas.length} anteriores`}</button>` : ''}` : ''}</section>`;
 }
 function hojaSv(id){
   const p = P(), e = id && DB.get('estudios', id), v = e ? e.valores : {}, l = regs(p.id, 'sv'), u = l.length ? l[l.length - 1].valores : {}, dm = e ? v.GLI != null : esDiabetico(p) || u.GLI != null, vc = e ? v.PVC != null : u.PVC != null; S.rg = id || null;
@@ -119,44 +119,75 @@ const signoB = b => `${b > 0 ? '+' : ''}${milesT(b)} CC`;
 function balLineas(v){
   const { i, o, b } = balTot(v), l = [`INGRESOS: ${milesT(i)} CC`, `ELIMINADOS: ${milesT(o)} CC`, `BALANCE HÍDRICO: ${signoB(b)}`];
   if (v.diuresis == null) return l.concat('VOLUMEN URINARIO: ESCRIBE LA ORINA DEL PERÍODO PARA CALCULAR LA DIURESIS HORARIA Y EL GASTO URINARIO');
-  const dh = v.diuresis / v.horas; return l.concat(`VOLUMEN URINARIO: ${milesT(v.diuresis)} CC`, `DIURESIS HORARIA (DH): ${decT(dh, 1)} CC/HORA`, v.peso ? `GASTO URINARIO (GU): ${decT(dh / v.peso, 2)} CC/HORA/KG` : 'GASTO URINARIO (GU): ESCRIBE EL PESO');
+  const dh = v.diuresis / (v.horasO || v.horas); return l.concat(`VOLUMEN URINARIO: ${milesT(v.diuresis)} CC`, `DIURESIS HORARIA (DH): ${decT(dh, 1)} CC/HORA`, v.peso ? `GASTO URINARIO (GU): ${decT(dh / v.peso, 2)} CC/HORA/KG` : 'GASTO URINARIO (GU): ESCRIBE EL PESO');
 }
 const balVer = v => `<dl class="bal">${balLineas(v).map(x => { const [a, b] = x.split(': '), t = cap(a).replace('(dh)', '(DH)').replace('(gu)', '(GU)'); return `<dt>${esc(t)}</dt><dd class="${/^ESCRIBE/.test(b) ? 'esc' : ''}">${esc(/^ESCRIBE/.test(b) ? (/ORINA/.test(b) ? 'Falta la orina' : 'Falta el peso') : b.replace('CC/HORA/KG', 'cc/hora/kg').replace('CC/HORA', 'cc/hora').replace('CC', 'cc'))}</dd>`; }).join('')}</dl>`;
-const balTxt = (p, e) => [`*BALANCE HÍDRICO DE ${e.valores.horas ? coma(e.valores.horas) : 24} HORAS*`, `${p.nombre}${p.edad != null ? `, ${p.edad} AÑOS` : ''}`, `HASTA: ${fmtFH(e.hora)}`, ...balLineas(e.valores).filter(x => !/: ESCRIBE/.test(x))].join('\n');
+/* cada balance es un corte: desde y hasta. El total suma los cortes seguidos de las últimas 24 horas; si dos se cruzan, cuenta el más reciente */
+const MEDIA = 18e5;
+const bhIni = e => e.valores.desde ? +new Date(e.valores.desde) : tReg(e) - e.valores.horas * 36e5;
+const hrs = h => { const t = decT(h, 1); return `${t} ${t === '1' ? 'hora' : 'horas'}`; };
+const bhPer = (a, b) => `${fmtFH(a)} a ${isoLocal(new Date(a)) === isoLocal(new Date(b)) ? fmtHora(b) : fmtFH(b)}`;
+const perDe = e => bhPer(bhIni(e), tReg(e));
+function bhTotal(l){
+  const u = l[l.length - 1]; if (!u) return null; const lim = tReg(u) - 864e5 - MEDIA, t = []; let ini = Infinity;
+  for (const e of [...l].reverse()) if (tReg(e) <= ini + MEDIA && bhIni(e) >= lim){ t.unshift(e); ini = bhIni(e); }
+  if (t.length < 2) return null; const v = { horas:0, horasO:0 };
+  t.forEach(({ valores:x }) => { BAL_IN.concat(BAL_OUT).forEach(([k]) => { if (x[k] != null) v[k] = (v[k] || 0) + x[k]; }); v.horas += x.horas; if (x.diuresis != null) v.horasO += x.horas; if (x.peso) v.peso = x.peso; });
+  return { v, l:t, ini, fin:tReg(u), sinO:v.diuresis != null && v.horas - v.horasO > .01 };
+}
+const sinEsc = v => balLineas(v).filter(x => !/: ESCRIBE/.test(x));
+function balTxt(p){
+  const l = regs(p.id, 'bh'), t = bhTotal(l), c = t ? t.l : l.slice(-1), tit = e => `${U(perDe(e))} (${U(hrs(e.valores.horas))})`;
+  return [`*BALANCE HÍDRICO*`, `${p.nombre}${p.edad != null ? `, ${p.edad} AÑOS` : ''}`, ...c.flatMap(e => ['', `*${tit(e)}*`, ...sinEsc(e.valores)]), ...(t ? ['', `*TOTAL DE ${t.l.length} CORTES (${U(hrs(t.v.horas))})*`, ...sinEsc(t.v)] : [])].join('\n');
+}
 function pnBalance(p){
-  const l = regs(p.id, 'bh').reverse(), u = l[0], per = e => `${coma(e.valores.horas)} horas, hasta ${fmtFH(e.hora)}`;
-  return `<section class="panel p"><h2>${ic('gota')}<span>Balance hídrico</span><button class="mini" data-a="bhNuevo">${ic('mas')}Agregar</button></h2>${u ? `<button class="ult" data-a="bhEditar" data-id="${u.id}">${balVer(u.valores)}<small>${per(u)}, ${aut(u.listo_por)}</small></button><button class="btn sua" data-a="bhCopiar" data-id="${u.id}">${ic('copiar')}Copiar balance</button>${l.slice(1, vista().bh ? 99 : 5).map(e => `<button class="fila dr" data-a="bhEditar" data-id="${e.id}"><span>${fmtFH(e.hora)}<small>${coma(e.valores.horas)} horas</small></span><b>${signoB(balTot(e.valores).b).toLowerCase()}</b></button>`).join('')}${l.length > 5 ? `<button class="mini" data-a="bhTodos">${vista().bh ? 'Ver menos' : `Ver los ${l.length}`}</button>` : ''}` : '<p class="gris">Nada anotado.</p>'}</section>`;
+  const l = regs(p.id, 'bh'), t = bhTotal(l), u = l[l.length - 1], fila = e => `<button class="fila dr" data-a="bhEditar" data-id="${e.id}"><span>${perDe(e)}<small>${hrs(e.valores.horas)}, ${aut(e.listo_por)}</small></span><b>${signoB(balTot(e.valores).b).toLowerCase()}</b></button>`;
+  const den = t ? t.l : [], otros = l.filter(e => !den.includes(e) && (t || e !== u)).reverse(), ver = vista().bh ? otros : otros.slice(0, 3);
+  return `<section class="panel p"><h2>${ic('gota')}<span>Balance hídrico</span><button class="mini" data-a="bhNuevo">${ic('mas')}Nuevo corte</button></h2>${!u ? '<p class="gris">Nada anotado. Puedes hacer varios cortes en el día.</p>' : `${t ? `<p class="chico gris">Total de ${t.l.length} cortes, ${hrs(t.v.horas)}</p>${balVer(t.v)}${t.sinO ? `<p class="chico gris">La diuresis se calcula con las ${hrs(t.v.horasO)} que tienen orina anotada.</p>` : ''}<h3 class="sub">Cortes</h3>${[...den].reverse().map(fila).join('')}` : `<button class="ult" data-a="bhEditar" data-id="${u.id}">${balVer(u.valores)}<small>${perDe(u)}, ${hrs(u.valores.horas)}, ${aut(u.listo_por)}</small></button>`}<button class="btn sua" data-a="bhCopiar">${ic('copiar')}Copiar balance</button>${otros.length ? `<h3 class="sub">Anteriores</h3>${ver.map(fila).join('')}${otros.length > 3 ? `<button class="mini" data-a="bhTodos">${vista().bh ? 'Ver menos' : `Ver los ${otros.length}`}</button>` : ''}` : ''}`}</section>`;
+}
+/* un corte nuevo empieza donde terminó el anterior; si es el primero, al ingresar o al comenzar la guardia */
+function bhDesde(p, ult){
+  const m = Date.now(), g = DB.get('guardias', p.guardia_id), i = +new Date(p.ingreso), s = g ? aFecha(g.fecha) : null; if (s) s.setMinutes(minG(g.fecha));
+  return [ult && tReg(ult), p.origen === 'nuevo' ? i : s && +s].find(x => x && x < m && m - x <= 864e5) || m - 864e5;
 }
 function hojaBh(id){
-  const p = P(), e = id && DB.get('estudios', id), l = regs(p.id, 'bh'), u = l.length ? l[l.length - 1].valores : {}, v = e ? e.valores : { horas:24, peso:u.peso }; S.rg = id || null;
-  const g = q => `<div class="g2">${q.map(([k, n]) => inpR('bh-' + k, cap(n).replace('npt', 'NPT').replace('sonda ng', 'sonda NG'), 'ml', v[k], 'data-bh')).join('')}</div>`;
-  hoja(`<h3>Balance hídrico</h3><p class="gris">${esc(p.nombre)}</p><span class="f">Horas del balance</span><div class="chips normal" style="margin-bottom:8px">${[6, 8, 12, 24].map(h => `<button class="chip ${+v.horas === h ? 'on' : ''}" data-a="bhHoras" data-h="${h}">${h} h</button>`).join('')}</div><div class="g2">${inpR('bh-horas', 'Horas', '', v.horas, 'data-bh')}${inpR('bh-peso', 'Peso', 'kg', v.peso, 'data-bh')}</div>
-    <h2 class="h">Ingresos</h2>${g(BAL_IN)}<h2 class="h">Eliminados</h2>${g(BAL_OUT)}<h2 class="h">Resultado</h2><div class="panel p" id="bh-r"></div>
-    <label class="f" for="bh-h">Hasta qué hora</label><input class="i" type="datetime-local" id="bh-h" value="${paraInput(e ? e.hora : Date.now())}"><button class="btn am" data-a="guardarBh">Guardar</button>${e ? `<button class="btn pel" data-a="borrarReg" data-id="${id}">${ic('borrar')}Quitar</button>` : ''}`); verBh();
+  const p = P(), e = id && DB.get('estudios', id), l = regs(p.id, 'bh'), u = l[l.length - 1], cp = [...l].reverse().find(x => x.valores.peso), v = e ? e.valores : { peso:cp && cp.valores.peso }, m = Date.now(); S.rg = id || null; S.bhU = !e && u && m - tReg(u) <= 864e5 && tReg(u) < m ? tReg(u) : null;
+  const g = q => `<div class="g2">${q.map(([k, n]) => inpR('bh-' + k, cap(n).replace('npt', 'NPT').replace('sonda ng', 'sonda NG'), 'ml', v[k], 'data-bh')).join('')}</div>`, f = (i, n, x) => `<label class="f" for="${i}">${n}</label><input class="i" type="datetime-local" id="${i}" data-bh value="${paraInput(x)}">`;
+  hoja(`<h3>${e ? 'Corte del balance' : 'Nuevo corte del balance'}</h3><p class="gris">${esc(p.nombre)}</p>${f('bh-d', 'Desde', e ? bhIni(e) : bhDesde(p, u))}${f('bh-h', 'Hasta', e ? tReg(e) : m)}
+    <div class="chips normal" style="margin-top:10px">${S.bhU ? `<button class="chip" data-a="bhHoras" data-h="u">Desde el último corte</button>` : ''}${[6, 8, 12, 24].map(h => `<button class="chip" data-a="bhHoras" data-h="${h}">${h} h</button>`).join('')}</div><p class="chico" id="bh-n" style="margin-top:10px"></p><div class="g2">${inpR('bh-peso', 'Peso', 'kg', v.peso, 'data-bh')}</div>
+    <h2 class="h">Ingresos</h2>${g(BAL_IN)}<h2 class="h">Eliminados</h2>${g(BAL_OUT)}<h2 class="h">Resultado de este corte</h2><div class="panel p" id="bh-r"></div>
+    <button class="btn am" data-a="guardarBh">Guardar corte</button>${e ? `<button class="btn pel" data-a="borrarReg" data-id="${id}">${ic('borrar')}Quitar</button>` : ''}`); verBh();
 }
 function leerBh(){
   const v = {}, mal = []; for (const [k, n] of BAL_IN.concat(BAL_OUT)){ const x = numR(valor('bh-' + k)); if (x == null) continue; if (isNaN(x)) mal.push(cap(n)); else v[k] = x; }
-  const h = decR(valor('bh-horas')), kg = decR(valor('bh-peso')); if (h != null && !(h > 0 && h <= 168)) mal.push('Horas'); if (kg != null && !(kg >= 0.3 && kg <= 400)) mal.push('Peso'); v.horas = h > 0 ? h : 24; if (kg > 0) v.peso = kg; return { v, mal };
+  const d = new Date(valor('bh-d')), h = new Date(valor('bh-h')), n = (h - d) / 36e5, kg = decR(valor('bh-peso')); if (!(n > 0 && n <= 168)) mal.unshift('Desde y hasta'); else { v.horas = Math.round(n * 100) / 100; v.desde = d.toISOString(); }
+  if (kg != null && !(kg >= 0.3 && kg <= 400)) mal.push('Peso'); if (kg > 0) v.peso = kg; return { v, mal, d:+d, h:+h };
 }
-function verBh(){ const c = $('#bh-r'); if (!c) return; const { v, mal } = leerBh(); c.innerHTML = mal.length ? `<p class="falta">Revisa: ${esc(lista(mal))}</p>` : balVer(v); document.querySelectorAll('[data-a=bhHoras]').forEach(b => b.classList.toggle('on', +b.dataset.h === v.horas)); }
+function verBh(){
+  const c = $('#bh-r'); if (!c) return; const { v, mal, d, h } = leerBh(), x = v.horas && regs(P().id, 'bh').find(e => e.id !== S.rg && Math.min(h, tReg(e)) - Math.max(d, bhIni(e)) > MEDIA);
+  c.innerHTML = mal.length ? `<p class="falta">Revisa: ${esc(lista(mal))}</p>` : balVer(v);
+  $('#bh-n').innerHTML = v.horas ? `<b>Corte de ${hrs(v.horas)}</b>${x ? `<br><span class="falta">Se cruza con el corte de ${perDe(x)}. En el total sólo cuenta el que termina más tarde.</span>` : ''}` : '';
+  document.querySelectorAll('[data-a=bhHoras]').forEach(b => b.classList.toggle('on', b.dataset.h === 'u' ? Math.abs(d - S.bhU) < 6e4 : +b.dataset.h === v.horas));
+}
 function guardarBh(){
   const p = P(), { v, mal } = leerBh(), id = S.rg; if (mal.length) throw new ErrApp(`Revisa: ${lista(mal)}`); if (!BAL_IN.concat(BAL_OUT).some(([k]) => v[k] != null)) throw new ErrApp('Anota al menos una cantidad');
-  const h = horaReg('bh-h'); guardarReg(p, 'bh', v, h, id); log(p, `${id ? 'corrigió' : 'anotó'} balance hídrico de ${coma(v.horas)} horas: ${signoB(balTot(v).b)}`); cerrarHoja(); repintar();
+  const h = horaReg('bh-h'); guardarReg(p, 'bh', v, h, id); log(p, `${id ? 'corrigió' : 'anotó'} balance hídrico de ${bhPer(v.desde, h)} (${hrs(v.horas)}): ${signoB(balTot(v).b)}`); cerrarHoja(); repintar();
 }
 
 /* lo que se agrega al resumen del paciente (entrega y SurgyDocs): días, tratamiento y lo último de las 24 horas */
+const bhRes = v => { const dh = v.diuresis != null && v.diuresis / (v.horasO || v.horas); return signoB(balTot(v).b) + (dh === false ? '' : `; DH: ${decT(dh, 1)} CC/HORA${v.peso ? `; GU: ${decT(dh / v.peso, 2)} CC/HORA/KG` : ''}`); };
 function lineasControl(p){
-  if (esEsp(p)) return []; const h = hospT(p), o = poT(p), ab = regs(p.id, 'ab').filter(e => !e.valores.fin), m = +momento(p), ult = r => regs(p.id, r).filter(e => m - tReg(e) < 864e5).pop(), s = ult('sv'), b = ult('bh');
+  if (esEsp(p)) return []; const h = hospT(p), o = poT(p), ab = regs(p.id, 'ab').filter(e => !e.valores.fin), m = +momento(p), ult = r => regs(p.id, r).filter(e => m - tReg(e) < 864e5).pop(), s = ult('sv'), b = ult('bh'), t = b && bhTotal(regs(p.id, 'bh'));
   return [h && `${h} DE EVOLUCIÓN INTRAHOSPITALARIA`, o && (o === 'INMEDIATO' ? 'POSTOPERATORIO INMEDIATO' : `${o} DE POSTOPERATORIO`), ab.length && `ANTIBIÓTICOS: ${ab.map(e => `${e.valores.n} (${abT(p, e.valores)})`).join(' + ')}`, s && `SIGNOS VITALES (${fmtFH(s.hora)}): ${svTxt(s.valores)}`,
-    b && `BALANCE HÍDRICO (${coma(b.valores.horas)} HORAS): ${signoB(balTot(b.valores).b)}${b.valores.diuresis != null ? `; DH: ${decT(b.valores.diuresis / b.valores.horas, 1)} CC/HORA${b.valores.peso ? `; GU: ${decT(b.valores.diuresis / b.valores.horas / b.valores.peso, 2)} CC/HORA/KG` : ''}` : ''}`].filter(Boolean);
+    b && `BALANCE HÍDRICO (${U(perDe(b))}, ${U(hrs(b.valores.horas))}): ${bhRes(b.valores)}`, t && `BALANCE TOTAL (${t.l.length} CORTES, ${U(hrs(t.v.horas))}): ${bhRes(t.v)}`].filter(Boolean);
 }
 /* todo lo anotado, para el respaldo de la guardia */
-const controlTodo = p => regs(p.id, 'sv').map(e => `SIGNOS VITALES, ${fmtFH(e.hora)}: ${svTxt(e.valores)}`).concat(regs(p.id, 'bh').map(e => `${balTxt(p, e).replace(/\*/g, '').split('\n').filter((_, i) => i !== 1).join(', ')}`), regs(p.id, 'ab').map(e => `ANTIBIÓTICO: ${e.valores.n}, DESDE ${fmtF(e.valores.ini)}${e.valores.fin ? `, HASTA ${fmtF(e.valores.fin)}` : ''}`)).join('\n');
+const controlTodo = p => regs(p.id, 'sv').map(e => `SIGNOS VITALES, ${fmtFH(e.hora)}: ${svTxt(e.valores)}`).concat(regs(p.id, 'bh').map(e => `BALANCE HÍDRICO, ${U(perDe(e))} (${U(hrs(e.valores.horas))}): ${sinEsc(e.valores).join(', ')}`), regs(p.id, 'ab').map(e => `ANTIBIÓTICO: ${e.valores.n}, DESDE ${fmtF(e.valores.ini)}${e.valores.fin ? `, HASTA ${fmtF(e.valores.fin)}` : ''}`)).join('\n');
 
 const A_CONTROL = {
   fechas:hojaFechas, guardarFechas, abNuevo:() => hojaAb(), abEditar:e => hojaAb(e.dataset.id), abElegir:e => { $('#ab-n').value = e.dataset.d; document.querySelectorAll('[data-a=abElegir]').forEach(b => b.classList.toggle('on', b === e)); }, guardarAb,
   svNuevo:() => hojaSv(), svEditar:e => hojaSv(e.dataset.id), guardarSv, svTodos:() => { vista().sv = !vista().sv; repintar(); },
-  bhNuevo:() => hojaBh(), bhEditar:e => hojaBh(e.dataset.id), guardarBh, bhTodos:() => { vista().bh = !vista().bh; repintar(); }, bhHoras:e => { $('#bh-horas').value = e.dataset.h; verBh(); }, bhCopiar:e => copiar(balTxt(P(), DB.get('estudios', e.dataset.id)), 'Balance copiado'),
+  bhNuevo:() => hojaBh(), bhEditar:e => hojaBh(e.dataset.id), guardarBh, bhTodos:() => { vista().bh = !vista().bh; repintar(); }, bhHoras:e => { const h = +new Date(valor('bh-h')) || Date.now(); $('#bh-d').value = paraInput(e.dataset.h === 'u' ? S.bhU : h - e.dataset.h * 36e5); verBh(); }, bhCopiar:() => copiar(balTxt(P()), 'Balance copiado'),
   async borrarReg(e){ const x = DB.get('estudios', e.dataset.id), p = P(), n = x.valores._r === 'ab' ? x.valores.n : x.descripcion; if (!await preguntar(`¿Quitar <b>${esc(n)}</b>${x.hora ? ` del ${fmtFH(x.hora)}` : ''}?`, 'Quitar', true)) return; DB.remove('estudios', x.id); log(p, `quitó ${n}${x.hora ? ` del ${fmtFH(x.hora)}` : ''}`); cerrarHoja(); repintar(); },
 };
 document.addEventListener('input', e => { if ('bh' in e.target.dataset) verBh(); });
