@@ -31,6 +31,7 @@ const PRIORIDADES = { critico:'CRÍTICO', vigilar:'VIGILAR', estable:'ESTABLE' }
 const ORDEN_PRI = { critico:0, vigilar:1, estable:2 };
 
 /* breves: se profundizan al hacer el ingreso */
+/* sólo para leer lo anotado antes; los botones de ahora están en diagnosticos.js */
 const DIAGNOSTICOS = ['APENDICITIS AGUDA','CÓLICO RENOURETERAL','CÓLICO BILIAR','POLITRAUMATIZADO','PIE DIABÉTICO','ENFERMEDAD ARTERIAL PERIFÉRICA','HERNIA INGUINAL','OBSTRUCCIÓN INTESTINAL','ABSCESO','PANCREATITIS AGUDA','SÍNDROME ICTÉRICO OBSTRUCTIVO'];
 /* los que ofrecían las versiones anteriores (para separar lo ya anotado con " + ") */
 const DX_ANTES = ['COLECISTITIS AGUDA','HERNIA COMPLICADA','DOLOR ABDOMINAL EN ESTUDIO','TRAUMA ABDOMINAL CERRADO','TRAUMA DE TÓRAX','HERIDA POR ARMA BLANCA','HERIDA POR ARMA DE FUEGO','HEMORRAGIA DIGESTIVA','PERFORACIÓN DE VÍSCERA HUECA'];
@@ -57,7 +58,7 @@ const RX_TRAUMA = ['RX DE CRÁNEO AP Y LATERAL','RX CERVICAL AP Y LATERAL','RX D
 const RX_GENERAL = ['RX DE ABDOMEN SIMPLE DE PIE'];
 const RX_PIE = ['RX DE PIE AP Y LATERAL','RX DE PIERNA AP Y LATERAL'];
 const RX_TODAS = [...RX_TRAUMA, ...RX_GENERAL, ...RX_PIE, 'RX DE EXTREMIDADES'];
-const rxDe = (dx, trauma) => { const d = norm(dx); return trauma || /POLITRAUMA/.test(d) ? RX_TRAUMA : /PIE DIABET|ARTERIAL PERIF|\bEAP\b/.test(d) ? RX_PIE : RX_GENERAL; };
+const rxDe = (dx, trauma) => { const d = norm(dx); return trauma || /POLITRAUMA/.test(d) ? RX_TRAUMA : /PIE DIABET|ARTERIAL PERIF|ARTERIOPATIA PERIF|\bEAP\b/.test(d) ? RX_PIE : RX_GENERAL; };
 const OTRAS_IMGS = ['ECO ABDOMINAL','ECO FAST','TAC DE CRÁNEO','TAC DE TÓRAX','TAC DE ABDOMEN'];
 const IMGS = RX_TODAS.concat(OTRAS_IMGS);
 const VALS = ['TRAUMATOLOGÍA','NEUROCIRUGÍA','UROLOGÍA','MEDICINA INTERNA','GINECOLOGÍA','CARDIOLOGÍA','ANESTESIOLOGÍA'].map(x => 'VALORACIÓN POR ' + x);
@@ -65,10 +66,10 @@ const VALS = ['TRAUMATOLOGÍA','NEUROCIRUGÍA','UROLOGÍA','MEDICINA INTERNA','G
 /* Lo que se le pide a todo politraumatizado al llegar (se puede quitar o agregar en el momento) */
 const HC1 = 'HEMATOLOGÍA Nº 1', HC2 = 'HEMATOLOGÍA Nº 2 (CONTROL)';
 const TRAUMA = [['lab', HC1], ['lab', HC2], ...RX_TRAUMA.map(d => ['img', d])];
-/* un toque anota el diagnóstico y pide lo que siempre se pide */
+/* un toque prende el diagnóstico (dx = clave de DX_MODS) y pide lo que siempre se pide */
 const PAQUETES = {
-  trauma:{ dx:'POLITRAUMATIZADO', n:'Politraumatizado', pide:'2 hematologías y Rx', est:TRAUMA },
-  apen:{ dx:'APENDICITIS AGUDA', n:'Apendicitis', pide:'hematología y uroanálisis', est:[['lab','HEMATOLOGÍA COMPLETA'],['lab','UROANÁLISIS']] },
+  trauma:{ dx:'pol', n:'Politraumatizado', pide:'2 hematologías y Rx', est:TRAUMA },
+  apen:{ dx:'ap', n:'Apendicitis', pide:'hematología y uroanálisis', est:[['lab','HEMATOLOGÍA COMPLETA'],['lab','UROANÁLISIS']] },
 };
 
 const TIPOS = { lab:'LABORATORIOS', img:'IMÁGENES', val:'VALORACIONES', otro:'OTROS PENDIENTES' };

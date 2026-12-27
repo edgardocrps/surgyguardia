@@ -45,7 +45,7 @@ function datosMes(ym){
   const op = mios.filter(p => p.estado === 'operado').filter(p => { const k = persClave(p) + '|' + (p.operado_at || p.id); return vistos.has(k) ? false : vistos.add(k); }).sort((a, b) => (a.operado_at || a.created_at) < (b.operado_at || b.created_at) ? -1 : 1);
   const top = l => { const m = new Map(); l.filter(Boolean).forEach(x => m.set(x, (m.get(x) || 0) + 1)); return [...m].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)); }, ap = k => mios.filter(p => apDe(p) === k).length;
   const unicos = k => new Set(ps.filter(p => p.area === k && !interVieja(p)).map(persClave)).size;
-  return { guardias:gs.size, ing, op, cir:top(op.map(p => U(p.cirugia) || 'SIN ANOTAR')), dx:top(ing.map(p => (dxLineas(p)[0] || '').replace(/^\d+[.)]\s*/, ''))),
+  return { guardias:gs.size, ing, op, cir:top(op.map(p => U(p.cirugia) || 'SIN ANOTAR')), dx:top(ing.map(p => dxPrimero(p))),
     filas:[['Ingresos', ing.length], ['Mujeres', ing.filter(p => p.sexo === 'F').length, 1], ['Hombres', ing.filter(p => p.sexo === 'M').length, 1], ['Operados', op.length], ['Altas médicas', ap('alta')], ['Contra opinión', ap('contraopinion')], ['Fugados', ap('fugado')], ['Fallecidos', ap('fallecido')], ['Trasladados', ap('otro')], ['Interconsultas', unicos('inter')], ['Curas foráneas', unicos('cura')]] };
 }
 const mesTxt = ym => `${MESES[+ym.slice(5) - 1]} ${ym.slice(0, 4)}`;

@@ -2,8 +2,8 @@
 /* Reporte de la emergencia: el texto que se envía 2 o 3 veces por guardia, armado con lo que ya está anotado */
 
 /* Los datos se guardan en mayúsculas; aquí pasan a oración sin dañar siglas, números romanos ni nombres propios */
-const R_SIGLAS = new Set('DHE IRB ATB HTA DM EAP TVP TEP ACV IAM ERC ITU LOE VIH HIV VDRL TCE TAC TC RMN RX UCI UCE ORL CPRE HB PCR PT PTT NYHA EPOC ICC ASA FAST VO EV PAF SARS COVID AP PA II III IV VI VII VIII IX'.split(' '));
-const R_PROPIOS = new Set('WAGNER BASSINI GARENGEOT STEVENSON LICHTENSTEIN FOURNIER HARTMANN DOPPLER GLASGOW HINCHEY FORREST BALTHAZAR CROHN CHILD PUGH FOLEY KILLIP MALLORY WEISS OGILVIE RICHTER SPIEGEL PENROSE GRAHAM MCVAY SHOULDICE BOGOTÁ BOGOTA'.split(' '));
+const R_SIGLAS = new Set('DHE IRB ATB HTA DM EAP TVP TEP ACV IAM ERC ITU LOE VIH HIV VDRL TCE TAC TC RMN RX UCI UCE ORL CPRE HB PCR PT PTT NYHA EPOC ICC ASA FAST VO EV EHS IIIA IIIB IIIC IVA IVB IVC IVD PAF SARS COVID AP PA II III IV VI VII VIII IX'.split(' '));
+const R_PROPIOS = new Set('WAGNER NYHUS CHEVREL TOKIO ATLANTA PAGET BASSINI GARENGEOT STEVENSON LICHTENSTEIN FOURNIER HARTMANN DOPPLER GLASGOW HINCHEY FORREST BALTHAZAR CROHN CHILD PUGH FOLEY KILLIP MALLORY WEISS OGILVIE RICHTER SPIEGEL PENROSE GRAHAM MCVAY SHOULDICE BOGOTÁ BOGOTA'.split(' '));
 const R_MIXTOS = { RX:'Rx', ANGIOTC:'AngioTC', SARS:'SARS' };
 const oracion = (t, mayus = true) => {
   const x = String(t || '').trim().replace(/[A-ZÁÉÍÓÚÜÑ0-9]+/g, w => R_MIXTOS[w] || (R_SIGLAS.has(w) || /^[IVBC]$/.test(w) ? w : R_PROPIOS.has(w) ? w[0] + w.slice(1).toLowerCase() : /^\d+(TO|DO|ER|RO|VO|MO|NO|TA|DA|RA)$/.test(w) ? w.toLowerCase() : /\d/.test(w) && /[A-Z]/.test(w) ? w : w.toLowerCase()));
@@ -15,7 +15,7 @@ const dxLineas = p => {
   if (!t.includes('\n') && t.includes(' + ')){ const l = t.split(' + '); if (l.some(x => DIAGNOSTICOS.includes(x.trim()) || DX_ANTES.includes(x.trim()))) return l.map(x => x.trim()); }
   return t.split('\n').map(x => x.trim()).filter(Boolean);
 };
-const dxCorto = p => lista(dxLineas(p).map(x => x.replace(/^\d+(\.\d+)*[.)]?\s+/, '')));
+const dxCorto = p => lista(dxLineas(p).map(x => x.replace(/^\d+(\.\d+)*[.)]?\s+/, ''))).replace(/ CON:, /g, ' CON ');
 const conNumero = /^\d+([.)]|(\.\d+)+[.)]?\s)/;
 const numerar = l => { let n = 0; return l.map(x => { const m = conNumero.test(x) && parseInt(x, 10); if (m){ n = m; return x; } return `${++n}. ${x}`; }); };
 const esNotaRep = n => /^NOTA: /.test(n.texto);
@@ -49,7 +49,8 @@ const R = {
     let l = dxLineas(p);
     if (p.estado === 'operado' && !/^(\d+[.)]\s*)?(POSTOP|POST OP|PO )/.test(l[0] || '')){
       const horas = (Date.now() - new Date(p.operado_at)) / 36e5, base = `POSTOPERATORIO ${horas >= 0 && horas <= 24 ? 'INMEDIATO ' : ''}DE ${p.cirugia || 'CIRUGÍA SIN ANOTAR'}`;
-      l = [base + (l[0] ? ' POR ' + l[0].replace(/^\d+[.)]\s*/, '') : '')].concat(l.slice(1));
+      const e = dxRenglones(p.diagnostico), poli = e[0] && /^(HECHO VIOLENTO|POLITRAUMA)/.test(e[0].t);   // el politraumatizado conserva su lista completa debajo
+      l = dxTexto(poli || !e[0] ? [{ t:base, n:0 }, ...e] : [{ t:`${base} POR ${dxSolo(e[0].t)}`, n:0 }, ...e.slice(1)]).split('\n');
     }
     else if (Date.now() - new Date(p.operado_at || p.ingreso) > 864e5) l = l.map((x, i) => i ? x : x.replace(/OPERATORIO INMEDIATO /, 'OPERATORIO '));
     return numerar(l).map(x => oracion(x));
