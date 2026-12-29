@@ -114,15 +114,15 @@ const REC = {
         const xi = X | 0, yi = Y | 0, fx = X - xi, fy = Y - yi, j = (yi * W + xi) * 4, m = j + W * 4, A = (1 - fx) * (1 - fy), B = fx * (1 - fy), C = (1 - fx) * fy, D = fx * fy;
         t[n] = s[j] * A + s[j + 4] * B + s[m] * C + s[m + 4] * D; t[n + 1] = s[j + 1] * A + s[j + 5] * B + s[m + 1] * C + s[m + 5] * D; t[n + 2] = s[j + 2] * A + s[j + 6] * B + s[m + 2] * C + s[m + 6] * D; t[n + 3] = 255;
       } }
-    g.putImageData(o, 0, 0); return aJpeg(c, 0.88);
+    g.putImageData(o, 0, 0); return c;
   },
 
   /* pantalla para mover las esquinas. Devuelve las esquinas, o null si se cierra sin cambios */
-  editar(url, q0, blob){
+  editar(url, q0, blob, hoja){
     return new Promise(res => {
-      let q = (q0 || [[.08, .08], [.92, .08], [.92, .92], [.08, .92]]).map(p => [...p]), id = -1, ult = null;
+      let q = (q0 || [[.08, .08], [.92, .08], [.92, .92], [.08, .92]]).map(p => p.map(v => Math.min(1, Math.max(0, v)))), id = -1, ult = null;
       const r = document.createElement('div'); r.id = 'recorte'; r.setAttribute('role', 'dialog'); r.setAttribute('aria-label', 'Ajustar recorte');
-      r.innerHTML = `<div class="rt"><button class="ib" data-r="x" aria-label="Cerrar sin cambios">${ic('x')}</button><p><b>Ajusta el recorte</b><small>Arrastra las esquinas hasta el borde de la placa</small></p></div><div class="rz"><div class="rm"><img src="${url}" alt="" draggable="false"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path class="ve"/><path class="li"/></svg>${[0, 1, 2, 3].map(n => `<i data-n="${n}"></i>`).join('')}</div></div><div class="rb"><button class="btn tr" data-r="todo">Foto completa</button><button class="btn tr" data-r="auto">Automático</button><button class="btn am" data-r="ok">${ic('ok')}Listo</button></div>`;
+      r.innerHTML = `<div class="rt"><button class="ib" data-r="x" aria-label="Cerrar sin cambios">${ic('x')}</button><p><b>Ajusta el recorte</b><small>Arrastra las esquinas hasta los bordes</small></p></div><div class="rz"><div class="rm"><img src="${url}" alt="" draggable="false"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path class="ve"/><path class="li"/></svg>${[0, 1, 2, 3].map(n => `<i data-n="${n}"></i>`).join('')}</div></div><div class="rb"><button class="btn tr" data-r="todo">Foto completa</button><button class="btn tr" data-r="auto">Automático</button><button class="btn am" data-r="ok">${ic('ok')}Listo</button></div>`;
       document.body.append(r); const m = r.querySelector('.rm'), im = r.querySelector('img');
       const pinta = () => { const p = 'M' + q.map(([x, y]) => `${x * 100} ${y * 100}`).join('L') + 'Z'; r.querySelector('.ve').setAttribute('d', 'M0 0H100V100H0Z' + p); r.querySelector('.li').setAttribute('d', p); r.querySelectorAll('i').forEach((e, n) => { e.style.left = q[n][0] * 100 + '%'; e.style.top = q[n][1] * 100 + '%'; e.classList.toggle('on', n === id); }); };
       const talla = () => { const z = r.querySelector('.rz'), k = Math.min((z.clientWidth - 44) / im.naturalWidth, (z.clientHeight - 44) / im.naturalHeight); m.style.width = im.naturalWidth * k + 'px'; m.style.height = im.naturalHeight * k + 'px'; };
@@ -136,7 +136,7 @@ const REC = {
       const suelta = e => { if (ult && e.pointerId === ult[0]){ id = -1; pinta(); } }; z.addEventListener('pointerup', suelta); z.addEventListener('pointercancel', suelta);
       r.addEventListener('click', async e => { const b = e.target.closest('[data-r]'); if (!b) return; const a = b.dataset.r;
         if (a === 'x') fin(null); if (a === 'ok') fin(q); if (a === 'todo'){ q = REC.TODO.map(p => [...p]); pinta(); }
-        if (a === 'auto'){ const x = await REC.detectar(blob); if (x){ q = x.q; pinta(); } else toast('No se distingue el borde. Mueve las esquinas.'); } });
+        if (a === 'auto'){ const x = hoja ? ESC.hoja(await cargarImg(blob)) || await REC.detectar(blob) : await REC.detectar(blob); if (x){ q = x.q.map(p => p.map(v => Math.min(1, Math.max(0, v)))); pinta(); } else toast('No se distingue el borde. Mueve las esquinas.'); } });
     });
   },
 };

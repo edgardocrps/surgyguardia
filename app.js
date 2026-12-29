@@ -19,6 +19,7 @@ const IC = {
  "archivo": "<path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\" /> <path d=\"M14 2v4a2 2 0 0 0 2 2h4\" /> <path d=\"M10 9H8\" /> <path d=\"M16 13H8\" /> <path d=\"M16 17H8\" />",
  "alerta": "<path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\" /> <path d=\"M12 9v4\" /> <path d=\"M12 17h.01\" />",
  "tubo": "<path d=\"M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2\" /> <path d=\"M8.5 2h7\" /> <path d=\"M7 16h10\" />",
+ "girar": "<path d=\"M20 12a8 8 0 1 1-2.6-5.9\" /><path d=\"M20.5 2.5V8H15\" />",
  "escaneo": "<path d=\"M3 7V5a2 2 0 0 1 2-2h2\" /> <path d=\"M17 3h2a2 2 0 0 1 2 2v2\" /> <path d=\"M21 17v2a2 2 0 0 1-2 2h-2\" /> <path d=\"M7 21H5a2 2 0 0 1-2-2v-2\" /> <path d=\"M7 12h10\" />",
  "hablar": "<path d=\"M7.9 20A9 9 0 1 0 4 16.1L2 22Z\" />",
  "mars": "<circle cx=\"10\" cy=\"14\" r=\"6\"/><path d=\"M14.5 9.5 20 4M15 4h5v5\"/>",
@@ -488,32 +489,47 @@ const hojaDe = p => p && esEsp(p) ? areaDe(p.area).n : '';   // la foto de una i
 async function recibirFotos(files){
   const c = S.pf; S.pf = null; if (!c || !files.length) return;
   if (c.pid === 'form'){   // hoja de interconsulta: se guarda junto con el paciente
-    const l = []; for (const f of files) if (!f.type || /^image\//.test(f.type)){ const blob = await reducir(f); l.push({ blob, url:URL.createObjectURL(blob) }); }
+    const l = []; for (const f of files) if (!f.type || /^image\//.test(f.type)){ const i = { base:await reducir(f, 4000, 0.95), estudio:'INFORME' }; await autoRecorte(i); const blob = i.rec || await reducir(i.base); if (i.url1) URL.revokeObjectURL(i.url1); l.push({ blob, url:URL.createObjectURL(blob) }); }
     try{ if (window.Android && Android.limpiarCamara) Android.limpiarCamara(); }catch(e){}
     if (!l.length) throw new ErrApp('Ese archivo no es una foto'); if (S.f){ S.f.hojas = (S.f.hojas || []).concat(l); S.f.toco = true; repForm(); } return;
   }
-  const items = []; for (const f of files){ if (f.type && !/^image\//.test(f.type)) continue; const base = await reducir(f, 4000, 0.95); items.push({ base, url0:URL.createObjectURL(base), estudio:c.est ? c.est.descripcion : hojaDe(DB.get('pacientes', c.pid)), labs:c.labs ? c.labs.slice() : c.est && c.est.tipo === 'lab' ? partesLab(c.est.descripcion) : null }); if (items[items.length - 1].labs) ponerLabs(items[items.length - 1]); }
+  toast(files.length > 1 ? 'Arreglando las fotos…' : 'Arreglando la foto…'); const items = []; for (const f of files){ if (f.type && !/^image\//.test(f.type)) continue; const base = await reducir(f, 4000, 0.95); items.push({ base, url0:URL.createObjectURL(base), estudio:c.est ? c.est.descripcion : hojaDe(DB.get('pacientes', c.pid)), labs:c.labs ? c.labs.slice() : c.est && c.est.tipo === 'lab' ? partesLab(c.est.descripcion) : null }); if (items[items.length - 1].labs) ponerLabs(items[items.length - 1]); }
   try{ if (window.Android && Android.limpiarCamara) Android.limpiarCamara(); }catch(e){}
   if (!items.length) throw new ErrApp('Ese archivo no es una foto');
   for (const i of items) await autoRecorte(i);
   S.up = { pid:c.pid, items, fecha:hoyISO() }; hojaSubir();
 }
-/* las radiografías se recortan solas; lo demás, sólo si se pide. Se muestra antes de subir y se puede corregir */
-async function ponerRecorte(i, q){ i.q = q; const todo = q && q.every((p, n) => Math.abs(p[0] - REC.TODO[n][0]) + Math.abs(p[1] - REC.TODO[n][1]) < .02); i.rec = q && !todo ? await REC.aplicar(i.base, q) : null; if (i.url1) URL.revokeObjectURL(i.url1); i.url1 = i.rec ? URL.createObjectURL(i.rec) : ''; }
-async function autoRecorte(i){
-  if (i.manual) return; const placa = REC.esPlaca(i.estudio); if (placa === !!i.auto) return; i.auto = placa; i.visto = false;
-  try{ if (placa && i.det === undefined){ const d = await REC.detectar(i.base); i.det = d && d.q; } await ponerRecorte(i, placa ? i.det : null); }catch(e){ i.det = null; await ponerRecorte(i, null); }
+/* Cada foto se arregla según lo que es (ESC.tipo): la placa se recorta; la hoja se recorta, se pone derecha y se limpia como en un escáner.
+   Se muestra antes de subir y todo se puede corregir. mano.q / mano.giro / mano.scan: lo que ya decidió la persona no se vuelve a tocar */
+async function componer(i, lista){
+  const corte = i.q && !i.q.every((p, n) => Math.abs(p[0] - REC.TODO[n][0]) + Math.abs(p[1] - REC.TODO[n][1]) < .02); i.corte = !!corte;
+  if (!corte && !i.giro && !i.scan) i.rec = null;
+  else { let c = corte ? lista || await REC.aplicar(i.base, i.q) : ESC.lienzo(await cargarImg(i.base), 2200); c = ESC.girar(c, i.giro || 0); if (i.scan) ESC.limpiar(c); i.rec = await aJpeg(c, 0.88); }
+  if (i.url1) URL.revokeObjectURL(i.url1); i.url1 = i.rec ? URL.createObjectURL(i.rec) : ''; i.visto = false;
 }
-const recHTML = (i, n) => `<img src="${i.url1 || i.url0}" alt="Así se guardará la foto"><button class="rcb" data-a="recortar" data-n="${n}">${ic('recorte')}${i.rec ? 'Ajustar' : 'Recortar'}</button>`;
-const recTxt = i => i.rec ? 'Recortada. Revisa que se vea la placa completa.' : REC.esPlaca(i.estudio) && !i.manual ? 'No se distingue el borde de la placa. Puedes recortarla tú.' : '';
-function pintarRec(n){ const i = S.up && S.up.items[n], e = $(`[data-rec="${n}"]`); if (!e) return; e.innerHTML = recHTML(i, n); $(`[data-rect="${n}"]`).textContent = recTxt(i); i.visto = true; }
+async function autoRecorte(i){
+  let t = ESC.tipo(i.estudio); const sin = !U(i.estudio), cl = t === 'placa' ? U(i.estudio) : sin ? '?' : t; if (cl === (i.clase || '')) return; i.clase = cl; const m = i.mano || (i.mano = {});
+  try{
+    const img = (t || sin) && await cargarImg(i.base);
+    /* todavía no se sabe qué estudio es: si se distingue una hoja, ya se muestra recortada y derecha */
+    if (sin){ if (i.detH === undefined){ const d = ESC.hoja(img); if (d) i.detH = d.q; } if (i.detH) t = 'hoja'; } i.tipo = t;
+    if (!m.q){ if (t === 'placa' && i.detP === undefined){ const d = await REC.detectar(i.base); i.detP = d && d.q; } if (t === 'hoja' && i.detH === undefined){ const d = ESC.hoja(img) || await REC.detectar(i.base); i.detH = d && d.q; } i.q = t === 'placa' ? i.detP : t === 'hoja' ? i.detH : null; }
+    /* se pone derecha sola: la hoja por sus renglones, la placa de tórax o de abdomen por su forma */
+    let lz = null; if (!m.giro){ const c = t && (i.q ? lz = await REC.aplicar(i.base, i.q) : ESC.lienzo(img, 1100)), r = t === 'hoja' ? { n:ESC.vueltas(c, !i.q) } : t === 'placa' ? ESC.vueltasRx(c, i.estudio) : { n:0 }; i.giro = r.n; i.duda = !!r.duda; }
+    if (!m.scan) i.scan = t === 'hoja' && !sin; await componer(i, lz);
+  }catch(e){ console.error(e); if (!m.q) i.q = null; if (!m.giro) i.giro = 0; i.duda = false; if (!m.scan) i.scan = false; i.rec = null; i.corte = false; if (i.url1) URL.revokeObjectURL(i.url1); i.url1 = ''; }
+}
+const recHTML = (i, n) => `<img src="${i.url1 || i.url0}" alt="Así se guardará la foto">`;
+const recBot = (i, n) => `<button data-a="recortar" data-n="${n}">${ic('recorte')}${i.corte ? 'Ajustar' : 'Recortar'}</button><button data-a="girarFoto" data-n="${n}">${ic('girar')}Girar</button><button class="${i.scan ? 'on' : ''}" data-a="escanear" data-n="${n}" aria-pressed="${!!i.scan}">${ic('escaneo')}Escáner</button>`;
+const recTxt = i => { const l = [i.corte && 'recortada', i.giro && 'girada', i.scan && 'aclarada'].filter(Boolean); const d = i.duda ? ' Si no quedó derecha, toca Girar.' : ''; return l.length ? `${cap(lista(l))}.${d || ' Revisa que se vea completa.'}` : i.tipo ? `No se distingue el borde. Puedes recortarla tú.${d}` : ''; };
+function pintarRec(n){ const i = S.up && S.up.items[n], e = $(`[data-rec="${n}"]`); if (!e) return; e.innerHTML = recHTML(i, n); const b = $(`[data-recb="${n}"]`); if (b) b.innerHTML = recBot(i, n); $(`[data-rect="${n}"]`).textContent = recTxt(i); i.visto = true; }
 /* foto de laboratorios: i.labs son los que trae la hoja */
 function ponerLabs(i){ i.otro = false; i.estudio = unirLabs(i.labs) || 'LABORATORIOS'; }
 function hojaSubir(){
   const u = S.up, p = DB.get('pacientes', u.pid), pe = [...new Set(pends(p.id).filter(e => e.tipo !== 'otro' && e.tipo !== 'lab').map(e => e.descripcion))], fuera = l => l.filter(d => !pe.includes(d)), labP = [...new Set(pends(p.id).filter(e => e.tipo === 'lab').flatMap(e => partesLab(e.descripcion)))];
   const grupo = (t, l, s) => l.length ? `<optgroup label="${t}">${l.map(d => `<option value="${esc(d)}" ${d === s ? 'selected' : ''}>${esc(cap(d))}</option>`).join('')}</optgroup>` : '', otras = [hojaDe(p) || RESUMEN, 'VALORACIÓN','INFORME'].filter(Boolean), im = imgsDe(p.diagnostico, p.trauma), todas = pe.concat(IMGS, otras);
   hoja(`<h3>${pl(u.items.length, 'foto')} de ${esc(p.nombre)}</h3><p class="gris">Al pie de cada foto saldrá <b>${esc(rotuloDe({ estudio:'', fecha:u.fecha }, p)[0])}</b>, el estudio y la fecha.</p>
-    ${u.items.map((i, n) => { if (i.estudio && !i.labs && !todas.includes(i.estudio)) i.otro = true; i.visto = true; return `<div class="up"><div class="rec" data-rec="${n}">${recHTML(i, n)}</div><div><select class="i" data-up="${n}" aria-label="¿Qué estudio es?"><option value="">¿Qué estudio es?</option>${grupo('Pendientes', pe, i.estudio)}<option value="LABORATORIOS" ${i.labs ? 'selected' : ''}>Laboratorios</option>${grupo('Imágenes', fuera(im), i.estudio)}${grupo('Otras imágenes', fuera(IMGS.filter(d => !im.includes(d))), i.estudio)}${grupo('Otras', otras, i.estudio)}<option value="*" ${i.otro ? 'selected' : ''}>Otro (escribir)</option></select>${i.otro ? `<input class="i" style="margin-top:6px" data-upo="${n}" placeholder="Ej: Rx de fémur derecho" value="${esc(i.estudio)}">` : ''}<p class="chico gris" data-rect="${n}">${recTxt(i)}</p></div>${i.labs ? `<div class="upl"><b>¿Qué trae esta hoja?</b><p class="chico gris">Marca todos los que salen. Los pendientes quedan listos.</p><div class="chips normal">${[...new Set(labP.concat(i.labs, LABS))].map(d => `<button class="chip ${i.labs.includes(d) ? 'on' : ''}" data-a="upLab" data-n="${n}" data-d="${esc(d)}" aria-pressed="${i.labs.includes(d)}">${esc(cap(d))}</button>`).join('')}</div></div>` : ''}</div>`; }).join('')}
+    ${u.items.map((i, n) => { if (i.estudio && !i.labs && !todas.includes(i.estudio)) i.otro = true; i.visto = true; return `<div class="up"><div class="rec" data-rec="${n}">${recHTML(i, n)}</div><div><select class="i" data-up="${n}" aria-label="¿Qué estudio es?"><option value="">¿Qué estudio es?</option>${grupo('Pendientes', pe, i.estudio)}<option value="LABORATORIOS" ${i.labs ? 'selected' : ''}>Laboratorios</option>${grupo('Imágenes', fuera(im), i.estudio)}${grupo('Otras imágenes', fuera(IMGS.filter(d => !im.includes(d))), i.estudio)}${grupo('Otras', otras, i.estudio)}<option value="*" ${i.otro ? 'selected' : ''}>Otro (escribir)</option></select>${i.otro ? `<input class="i" style="margin-top:6px" data-upo="${n}" placeholder="Ej: Rx de fémur derecho" value="${esc(i.estudio)}">` : ''}<p class="chico gris" data-rect="${n}">${recTxt(i)}</p></div><div class="recb" data-recb="${n}">${recBot(i, n)}</div>${i.labs ? `<div class="upl"><b>¿Qué trae esta hoja?</b><p class="chico gris">Marca todos los que salen. Los pendientes quedan listos.</p><div class="chips normal">${[...new Set(labP.concat(i.labs, LABS))].map(d => `<button class="chip ${i.labs.includes(d) ? 'on' : ''}" data-a="upLab" data-n="${n}" data-d="${esc(d)}" aria-pressed="${i.labs.includes(d)}">${esc(cap(d))}</button>`).join('')}</div></div>` : ''}</div>`; }).join('')}
     <label class="f" for="up-f">Fecha en que se hizo</label><input class="i" id="up-f" type="date" max="${hoyISO()}" value="${u.fecha}"><button class="btn am" data-a="subir">Subir ${u.items.length > 1 ? 'fotos' : 'foto'}</button>`);
 }
 /* los renglones que cubre una hoja: primero los pendientes; lo que nadie había anotado entra en un solo cuadro */
@@ -528,7 +544,7 @@ function filasLab(p, labs, ya){
 async function subirFotos(){
   const u = S.up, p = DB.get('pacientes', u.pid); u.fecha = valor('up-f') || hoyISO();
   if (u.items.some(i => !U(i.estudio))) throw new ErrApp('Indica qué estudio es cada foto');
-  for (const [n, i] of u.items.entries()){ await autoRecorte(i); if (!i.visto){ pintarRec(n); if (i.rec) throw new ErrApp('Recorté la placa. Revísala y toca subir otra vez.'); } }
+  for (const [n, i] of u.items.entries()){ await autoRecorte(i); if (!i.visto){ pintarRec(n); if (i.rec) throw new ErrApp('Arreglé la foto. Revísala y toca subir otra vez.'); } }
   const hechos = [];
   for (const i of u.items){
     const est = U(i.estudio), busca = d => pends(p.id).find(x => x.descripcion === d) || ests(p.id).find(x => x.descripcion === d), ruta = `${S.grupo}/${p.id}/${uuid()}.jpg`;
@@ -694,7 +710,9 @@ const A = {
   heFoto:e => { cerrarHoja(); pedirFotos(e.dataset.id, e.dataset.r ? { descripcion:RESUMEN } : null, !!e.dataset.c); },
   fotoNueva:() => hoja(`<h3>Subir foto de ${esc(P().nombre)}</h3><div class="dos" style="margin-top:14px"><button class="btn am" data-a="fnCam">${ic('camMas')}Tomar foto</button><button class="btn sua" data-a="fnGal">${ic('galeria')}Galería</button></div>`),
   fnCam:() => { cerrarHoja(); pedirFotos(P().id, null, true); }, fnGal:() => { cerrarHoja(); pedirFotos(P().id, null, false); },
-  recortar(e){ const n = +e.dataset.n, i = S.up.items[n]; REC.editar(i.url0, i.q || (REC.esPlaca(i.estudio) ? null : REC.TODO), i.base).then(q => { if (q && S.up && S.up.items[n] === i) run(async () => { i.manual = true; await ponerRecorte(i, q); pintarRec(n); }); }); },
+  recortar(e){ const n = +e.dataset.n, i = S.up.items[n]; REC.editar(i.url0, i.q || (i.tipo === 'placa' ? null : REC.TODO), i.base, i.tipo !== 'placa').then(q => { if (q && S.up && S.up.items[n] === i) run(async () => { (i.mano = i.mano || {}).q = true; i.q = q; await componer(i); pintarRec(n); }); }); },
+  async girarFoto(e){ const n = +e.dataset.n, i = S.up.items[n]; (i.mano = i.mano || {}).giro = true; i.duda = false; i.giro = ((i.giro || 0) + 1) % 4; await componer(i); pintarRec(n); },
+  async escanear(e){ const n = +e.dataset.n, i = S.up.items[n]; (i.mano = i.mano || {}).scan = true; i.scan = !i.scan; await componer(i); pintarRec(n); },
   fotoEst:e => { const x = DB.get('estudios', e.dataset.id); S.fe = x; hoja(`<h3>Foto de ${esc(x.descripcion)}</h3><div class="dos" style="margin-top:14px"><button class="btn am" data-a="feCam">${ic('camMas')}Tomar foto</button><button class="btn sua" data-a="feGal">${ic('galeria')}Galería</button></div>`); },
   feCam:() => { const x = S.fe; cerrarHoja(); pedirFotos(x.paciente_id, x, true); }, feGal:() => { const x = S.fe; cerrarHoja(); pedirFotos(x.paciente_id, x, false); },
   subir:subirFotos, verFoto:e => verFoto(e.dataset.id), irFoto:e => verFoto(e.dataset.id), invertir:() => { const i = $('#viewer .vb img'); if (i) i.classList.toggle('inv'); },
