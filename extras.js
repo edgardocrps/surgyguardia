@@ -24,7 +24,7 @@ const PREOP = [['CONSENTIMIENTO INFORMADO','Consentimiento', 'otro', 1], ['AYUNO
 const PREOP_SOLO = ['CONSENTIMIENTO INFORMADO','AYUNO','SANGRE CRUZADA'];   // no son plan médico: no van al reporte
 function preop(p){
   const l = ests(p.id), lab = l.filter(e => e.tipo === 'lab'), lp = lab.filter(e => e.estado === 'pendiente');
-  return [{ n:'Laboratorios', e:lp.length || !lab.length ? 'pendiente' : 'listo', det:lp.length ? lista(lp.map(e => oracion(e.descripcion, false))) : '' }, { n:'Historia', e:p.historia_lista ? 'listo' : 'pendiente' }]
+  return [{ n:'Laboratorios', e:lp.length || !lab.length ? 'pendiente' : 'listo', det:lp.length ? lista(lp.map(e => oracion(e.descripcion, false))) : '' }, { n:docDe(p).n, e:p.historia_lista ? 'listo' : 'pendiente' }]
     .concat(PREOP.map(([d, n, tipo, fijo]) => { const x = l.filter(e => e.descripcion === d).pop(); return { d, n, tipo, fijo, x, e:x ? x.estado : fijo ? 'pendiente' : '' }; }));
 }
 const faltaTurno = p => preop(p).filter(x => x.e === 'pendiente').map(x => x.n.toLowerCase() + (x.det ? `: ${x.det}` : ''));

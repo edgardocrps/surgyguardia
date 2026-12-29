@@ -67,17 +67,20 @@ function guardarFechas(){
   if (hizo.length) log(p, 'anotó fechas: ' + lista(hizo)); cerrarHoja(); repintar();
 }
 const ANTIBIOTICOS = ['CEFTRIAXONA','METRONIDAZOL','CIPROFLOXACINA','PIPERACILINA/TAZOBACTAM','AMPICILINA/SULBACTAM','MEROPENEM','VANCOMICINA'];
+const abPone = p => regs(p.id, 'ab').filter(e => !e.valores.fin).map(e => e.valores.n);
 function hojaAb(id){
-  const e = id && DB.get('estudios', id), v = e ? e.valores : { n:'', ini:hoyISO(), fin:'' }; S.rg = id || null;
-  hoja(`<h3>${e ? esc(cap(v.n)) : 'Antibiótico'}</h3><label class="f" for="ab-n">Antibiótico</label>${e ? '' : `<div class="chips normal" style="margin-bottom:8px">${ANTIBIOTICOS.map(x => `<button class="chip" data-a="abElegir" data-d="${x}">${cap(x)}</button>`).join('')}</div>`}<input class="i" id="ab-n" autocomplete="off" placeholder="Otro" value="${esc(v.n)}">
-    <label class="f" for="ab-i">Fecha de la primera dosis</label><input class="i" type="date" id="ab-i" max="${hoyISO()}" value="${v.ini}">${e ? `<label class="f" for="ab-f">Suspendido el (vacío si continúa)</label><input class="i" type="date" id="ab-f" max="${hoyISO()}" value="${v.fin || ''}">` : ''}
+  const e = id && DB.get('estudios', id), v = e ? e.valores : { n:'', ini:hoyISO(), fin:'' }, ya = e ? [] : abPone(P()), op = ANTIBIOTICOS.filter(x => !ya.includes(x)); S.rg = id || null; S.abs = [];
+  hoja(`<h3>${e ? esc(cap(v.n)) : 'Antibióticos'}</h3>${e ? `<label class="f" for="ab-n">Antibiótico</label>` : `${ya.length ? `<p class="chico gris" style="margin-top:6px">Ya anotados: ${esc(lista(ya.map(cap)))}</p>` : ''}<span class="f">Marca todos los que recibe</span><div class="chips normal">${op.map(x => `<button class="chip" data-a="abElegir" data-d="${x}" aria-pressed="false">${cap(x)}</button>`).join('')}</div><label class="f" for="ab-n">Otro (opcional)</label>`}<input class="i" id="ab-n" autocomplete="off" value="${esc(v.n)}">
+    <label class="f" for="ab-i">Fecha de la primera dosis</label><input class="i" type="date" id="ab-i" max="${hoyISO()}" value="${v.ini}">${e ? `<label class="f" for="ab-f">Suspendido el (vacío si continúa)</label><input class="i" type="date" id="ab-f" max="${hoyISO()}" value="${v.fin || ''}">` : '<p class="chico gris" style="margin-top:8px">Es la misma fecha para todos los marcados. Si uno empezó otro día, tócalo después y cámbiala.</p>'}
     <button class="btn am" data-a="guardarAb">Guardar</button>${e ? `<button class="btn pel" data-a="borrarReg" data-id="${id}">${ic('borrar')}Quitar</button>` : ''}`);
 }
+function abElegir(e){ const d = e.dataset.d, on = !S.abs.includes(d); S.abs = on ? S.abs.concat(d) : S.abs.filter(x => x !== d); e.classList.toggle('on', on); e.setAttribute('aria-pressed', on); }
 function guardarAb(){
-  const p = P(), n = U(valor('ab-n')), ini = valor('ab-i'), fin = valor('ab-f'), id = S.rg; if (!n) throw new ErrApp('Elige o escribe el antibiótico'); if (!ini) throw new ErrApp('Anota la fecha de la primera dosis');
+  const p = P(), id = S.rg, esc1 = U(valor('ab-n')), ini = valor('ab-i'), fin = valor('ab-f'), l = id ? [esc1].filter(Boolean) : [...new Set(ANTIBIOTICOS.filter(x => S.abs.includes(x)).concat(esc1.split(/\s*[+,;]\s*/).filter(Boolean)))];
+  if (!l.length) throw new ErrApp('Marca o escribe el antibiótico'); if (!ini) throw new ErrApp('Anota la fecha de la primera dosis');
   if (ini > hoyISO() || fin > hoyISO()) throw new ErrApp('Esa fecha todavía no llega'); if (fin && fin < ini) throw new ErrApp('No se puede suspender antes de la primera dosis');
-  if (!id && regs(p.id, 'ab').some(e => e.valores.n === n && !e.valores.fin)) throw new ErrApp(`${cap(n)} ya está anotado`);
-  guardarReg(p, 'ab', { n, ini, fin }, null, id); log(p, `${id ? 'corrigió' : 'anotó'} antibiótico: ${n} desde ${fmtF(ini)}${fin ? `, suspendido ${fmtF(fin)}` : ''}`); cerrarHoja(); repintar();
+  const rep = id ? '' : l.find(n => abPone(p).includes(n)); if (rep) throw new ErrApp(`${cap(rep)} ya está anotado`);
+  l.forEach(n => guardarReg(p, 'ab', { n, ini, fin }, null, id)); log(p, `${id ? 'corrigió' : 'anotó'} ${l.length > 1 ? 'antibióticos' : 'antibiótico'}: ${l.join(' + ')} desde ${fmtF(ini)}${fin ? `, suspendido ${fmtF(fin)}` : ''}`); cerrarHoja(); repintar();
 }
 
 /* ---------------- signos vitales ---------------- */
@@ -185,7 +188,7 @@ function lineasControl(p){
 const controlTodo = p => regs(p.id, 'sv').map(e => `SIGNOS VITALES, ${fmtFH(e.hora)}: ${svTxt(e.valores)}`).concat(regs(p.id, 'bh').map(e => `BALANCE HÍDRICO, ${U(perDe(e))} (${U(hrs(e.valores.horas))}): ${sinEsc(e.valores).join(', ')}`), regs(p.id, 'ab').map(e => `ANTIBIÓTICO: ${e.valores.n}, DESDE ${fmtF(e.valores.ini)}${e.valores.fin ? `, HASTA ${fmtF(e.valores.fin)}` : ''}`)).join('\n');
 
 const A_CONTROL = {
-  fechas:hojaFechas, guardarFechas, abNuevo:() => hojaAb(), abEditar:e => hojaAb(e.dataset.id), abElegir:e => { $('#ab-n').value = e.dataset.d; document.querySelectorAll('[data-a=abElegir]').forEach(b => b.classList.toggle('on', b === e)); }, guardarAb,
+  fechas:hojaFechas, guardarFechas, abNuevo:() => hojaAb(), abEditar:e => hojaAb(e.dataset.id), abElegir, guardarAb,
   svNuevo:() => hojaSv(), svEditar:e => hojaSv(e.dataset.id), guardarSv, svTodos:() => { vista().sv = !vista().sv; repintar(); },
   bhNuevo:() => hojaBh(), bhEditar:e => hojaBh(e.dataset.id), guardarBh, bhTodos:() => { vista().bh = !vista().bh; repintar(); }, bhHoras:e => { const h = +new Date(valor('bh-h')) || Date.now(); $('#bh-d').value = paraInput(e.dataset.h === 'u' ? S.bhU : h - e.dataset.h * 36e5); verBh(); }, bhCopiar:() => copiar(balTxt(P()), 'Balance copiado'),
   async borrarReg(e){ const x = DB.get('estudios', e.dataset.id), p = P(), n = x.valores._r === 'ab' ? x.valores.n : x.descripcion; if (!await preguntar(`¿Quitar <b>${esc(n)}</b>${x.hora ? ` del ${fmtFH(x.hora)}` : ''}?`, 'Quitar', true)) return; DB.remove('estudios', x.id); log(p, `quitó ${n}${x.hora ? ` del ${fmtFH(x.hora)}` : ''}`); cerrarHoja(); repintar(); },
