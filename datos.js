@@ -59,6 +59,8 @@ const CAMPOS_LAB = [
   [/^GGT/, [['GGT','U/L']]],
   [/^LIPASA/, [['LIP','U/L']]],
   [/^AMILASA$/, [['AMI','U/L']]],
+  [/^VSG/, [['VSG','mm/h']]],
+  [/^BHCG/, [['BHCG','mUI/mL']]],
   [/^FERRITINA/, [['FERR','ng/mL']]],
   [/^D[IÍ]MERO/, [['DD','']]],
   [/^PROCALC/, [['PCT','ng/mL']]],
@@ -66,10 +68,15 @@ const CAMPOS_LAB = [
   [/^PCR/, [['PCR','mg/L']]],
   [/^GASES/, [['PH',''],['PCO2','mmHg'],['PO2','mmHg'],['HCO3','mEq/L'],['LAC','mmol/L']]],
 ];
-const camposDe = d => (CAMPOS_LAB.find(([re]) => re.test(d)) || [0, []])[1];
+/* Varios laboratorios de una misma hoja van en un solo cuadro: "HEMATOLOGÍA COMPLETA / UREA / CREATININA".
+   Las barras de HIV / VDRL, TP / TPT… son parte del nombre. Las fotos de la 1.18 los unían con " + " */
+const PAR_LAB = { HIV:'VDRL', TP:'TPT', PT:'PTT', AMILASA:'LIPASA' };
+const partesLab = t => String(t || '').split(/ \+ | \/ /).reduce((l, x) => { const u = l[l.length - 1]; if (u && PAR_LAB[u] === x) l[l.length - 1] = u + ' / ' + x; else l.push(x); return l; }, []);
+const unirLabs = l => { const o = d => { const i = LABS.indexOf(d); return i < 0 ? 99 : i; }; return [...new Set(l)].sort((a, b) => o(a) - o(b)).join(' / '); };
+const camposDe = d => { const v = new Set(); return partesLab(d).flatMap(x => (CAMPOS_LAB.find(([re]) => re.test(x)) || [0, []])[1]).filter(([k]) => !v.has(k) && v.add(k)); };
 
 /* los que se piden en el hospital, en ese orden */
-const LABS = ['HEMATOLOGÍA COMPLETA','QUÍMICA SANGUÍNEA','GLICEMIA','UREA','CREATININA','HIV / VDRL','TP / TPT','PERFIL HEPÁTICO 1','PERFIL HEPÁTICO 2','TGO','TGP','BILIRRUBINA TOTAL Y FRACCIONADA','FOSFATASA ALCALINA','GGT','LIPASA','AMILASA','PROTEÍNAS TOTALES Y FRACCIONADAS','ELECTROLITOS','UROANÁLISIS','FERRITINA','DÍMERO D','SEROLOGÍA PARA COVID','PROCALCITONINA','PCR','GASES ARTERIALES','TIPIAJE','PRUEBA DE EMBARAZO'];
+const LABS = ['HEMATOLOGÍA COMPLETA','QUÍMICA SANGUÍNEA','GLICEMIA','UREA','CREATININA','HIV / VDRL','TP / TPT','PERFIL HEPÁTICO 1','PERFIL HEPÁTICO 2','TGO','TGP','BILIRRUBINA TOTAL Y FRACCIONADA','FOSFATASA ALCALINA','GGT','LIPASA','AMILASA','PROTEÍNAS TOTALES Y FRACCIONADAS','ELECTROLITOS','UROANÁLISIS','FERRITINA','DÍMERO D','SEROLOGÍA PARA COVID','PROCALCITONINA','PCR','VSG','BHCG','GASES ARTERIALES','TIPIAJE','PRUEBA DE EMBARAZO'];
 /* nombres de versiones anteriores: ya no se ofrecen, pero lo guardado se sigue reconociendo */
 const LABS_ANTES = ['PT / PTT','BILIRRUBINAS','TRANSAMINASAS','AMILASA / LIPASA'];
 /* Imágenes que se ofrecen primero según el paciente. El resto queda detrás de "Otras imágenes" */
