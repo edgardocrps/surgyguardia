@@ -337,3 +337,4 @@ body.busy::after{content:"";position:fixed;top:0;left:0;right:0;height:4px;z-ind
 .dxt{font-weight:600}
 .paqs .btn:last-child:nth-child(odd){grid-column:1/-1}
 .paqs{margin-top:14px;gap:12px}.paqs .btn{margin-top:0;height:100%}.chico.gris+.chips{margin-top:10px}
+.upl{grid-column:1/-1}.upl .chips{margin-top:10px}.up .upl p{margin-top:2px}

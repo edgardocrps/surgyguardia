@@ -42,6 +42,7 @@ const DX_ANTES = ['COLECISTITIS AGUDA','HERNIA COMPLICADA','DOLOR ABDOMINAL EN E
 /* Campos para anotar los valores de cada laboratorio: [clave, unidad] */
 const CAMPOS_LAB = [
   [/^HEMATOLOG/, [['LEU','x10³'],['NEU','%'],['LIN','%'],['HB','g/dL'],['HTO','%'],['PLT','x10³']]],
+  [/^QU[IÍ]MICA/, [['GLI','mg/dL'],['UREA','mg/dL'],['CREA','mg/dL']]],
   [/^GLICEMIA/, [['GLI','mg/dL']]],
   [/^UREA/, [['UREA','mg/dL']]],
   [/^CREATININA/, [['CREA','mg/dL']]],
@@ -56,7 +57,7 @@ const CAMPOS_LAB = [
 ];
 const camposDe = d => (CAMPOS_LAB.find(([re]) => re.test(d)) || [0, []])[1];
 
-const LABS = ['HEMATOLOGÍA COMPLETA','GLICEMIA','UREA','CREATININA','PT / PTT','UROANÁLISIS','ELECTROLITOS','PERFIL HEPÁTICO 1','PERFIL HEPÁTICO 2','BILIRRUBINAS','TRANSAMINASAS','PROTEÍNAS TOTALES Y FRACCIONADAS','AMILASA / LIPASA','PCR','GASES ARTERIALES','TIPIAJE','HIV / VDRL','PRUEBA DE EMBARAZO'];
+const LABS = ['HEMATOLOGÍA COMPLETA','QUÍMICA SANGUÍNEA','GLICEMIA','UREA','CREATININA','PT / PTT','UROANÁLISIS','ELECTROLITOS','PERFIL HEPÁTICO 1','PERFIL HEPÁTICO 2','BILIRRUBINAS','TRANSAMINASAS','PROTEÍNAS TOTALES Y FRACCIONADAS','AMILASA / LIPASA','PCR','GASES ARTERIALES','TIPIAJE','HIV / VDRL','PRUEBA DE EMBARAZO'];
 /* Imágenes que se ofrecen primero según el paciente. El resto queda detrás de "Otras imágenes" */
 const RX_TRAUMA = ['RX DE CRÁNEO AP Y LATERAL','RX CERVICAL AP Y LATERAL','RX DE TÓRAX PA','RX DE PELVIS CENTRADA EN PUBIS'];
 const IMG_GENERAL = ['RX DE ABDOMEN SIMPLE DE PIE','RX DE TÓRAX PA','TAC DE TÓRAX','TAC DE ABDOMEN'];
@@ -76,7 +77,8 @@ const PAQUETES = {
   apen:{ dx:'ap', n:'Apendicitis', pide:'hematología y uroanálisis', est:[['lab','HEMATOLOGÍA COMPLETA'],['lab','UROANÁLISIS']] },
   reno:{ dx:'ren', n:'Cólico renoureteral', pide:'hematología y uroanálisis', est:[['lab','HEMATOLOGÍA COMPLETA'],['lab','UROANÁLISIS']] },
   bilis:{ dx:'bil', n:'Patología biliar', pide:'laboratorios, perfil hepático 1 y 2 y eco abdominal', est:[...['HEMATOLOGÍA COMPLETA','GLICEMIA','UREA','CREATININA','PERFIL HEPÁTICO 1','PERFIL HEPÁTICO 2'].map(d => ['lab', d]), ['img','ECO ABDOMINAL']] },
-  obstr:{ dx:'obs', n:'Obstrucción intestinal', pide:'laboratorios preoperatorios y Rx de abdomen de pie', est:[...['HEMATOLOGÍA COMPLETA','GLICEMIA','UREA','CREATININA','HIV / VDRL','PT / PTT','PROTEÍNAS TOTALES Y FRACCIONADAS'].map(d => ['lab', d]), ['img','RX DE ABDOMEN SIMPLE DE PIE']] },
+  obstr:{ dx:'obs', n:'Obstrucción intestinal', pide:'laboratorios preoperatorios y Rx de abdomen de pie', est:[...['HEMATOLOGÍA COMPLETA','GLICEMIA','UREA','CREATININA','ELECTROLITOS','HIV / VDRL','PT / PTT','PROTEÍNAS TOTALES Y FRACCIONADAS'].map(d => ['lab', d]), ['img','RX DE ABDOMEN SIMPLE DE PIE']] },
+  vascu:{ dx:'vas', n:'Pie diabético / Arterial', pide:'laboratorios, Rx de pie y pierna y eco Doppler', est:[...['HEMATOLOGÍA COMPLETA','GLICEMIA','UREA','CREATININA','HIV / VDRL','PT / PTT'].map(d => ['lab', d]), ...IMG_PIE.map(d => ['img', d])] },
 };
 
 const TIPOS = { lab:'LABORATORIOS', img:'IMÁGENES', val:'VALORACIONES', otro:'OTROS PENDIENTES' };

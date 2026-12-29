@@ -295,7 +295,10 @@ const rotuloDe = (f, p) => [`${p.nombre}${p.edad != null ? `, ${p.edad} AÑOS` :
 async function rotular(blob, lineas){
   const img = await cargarImg(blob); const w = Math.max(900, img.naturalWidth), h = Math.round(img.naturalHeight * w / img.naturalWidth);
   const lado = Math.min(w, h * 1.2), f1 = Math.round(lado * 0.05), f2 = Math.round(lado * 0.038), pad = Math.round(lado * 0.028);
-  const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = w; c.height = h + pad * 2 + f1 + f2 + Math.round(pad * 0.7);
+  const c = document.createElement('canvas'), g = c.getContext('2d'), dos = [''];
+  g.font = `700 ${f2}px "Roboto Condensed","Arial Narrow",Arial,sans-serif`;   // una hoja con muchos laboratorios ocupa varios renglones en vez de achicar la letra
+  lineas[1].split(' ').forEach(x => { const u = dos.length - 1, t = dos[u] ? dos[u] + ' ' + x : x; if (dos[u] && g.measureText(t).width > w - pad * 2) dos.push(x); else dos[u] = t; });
+  c.width = w; c.height = h + pad * 2 + f1 + Math.round(f2 * (1 + (dos.length - 1) * 1.25)) + Math.round(pad * 0.7);
   g.fillStyle = '#000'; g.fillRect(0, 0, w, c.height); g.drawImage(img, 0, 0, w, h);
   g.fillStyle = '#F4C20D'; g.fillRect(0, h, w, Math.max(3, Math.round(lado * 0.005)));
   const linea = (t, px, y, color) => {
@@ -303,7 +306,7 @@ async function rotular(blob, lineas){
     while (g.measureText(t).width > w - pad * 2 && s > 14){ s -= 2; fuente(); }
     g.fillStyle = color; g.textBaseline = 'top'; g.fillText(t, pad, y);
   };
-  linea(lineas[0], f1, h + pad, '#fff'); linea(lineas[1], f2, h + pad + f1 + Math.round(pad * 0.7), '#F4C20D');
+  linea(lineas[0], f1, h + pad, '#fff'); dos.forEach((t, i) => linea(t, f2, h + pad + f1 + Math.round(pad * 0.7 + i * f2 * 1.25), '#F4C20D'));
   return aJpeg(c, 0.9);
 }
 const ROT = {
