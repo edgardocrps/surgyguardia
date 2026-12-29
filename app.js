@@ -47,7 +47,7 @@ const DIAS = ['DOMINGO','LUNES','MARTES','MIÉRCOLES','JUEVES','VIERNES','SÁBAD
 const MESES = ['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SEPTIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE'];
 const valor = id => { const e = document.getElementById(id); return e ? e.value : ''; };
 /* Los catálogos y los datos van en mayúsculas; en la interfaz se muestran como oración */
-const SIGLAS = { RX:'Rx', AP:'AP', PA:'PA', TAC:'TAC', PCR:'PCR', UCI:'UCI', UCE:'UCE', ANGIOTC:'AngioTC', HIV:'HIV', VDRL:'VDRL', PT:'PT', PTT:'PTT', FAST:'FAST', DOPPLER:'Doppler', 'Nº':'Nº' };
+const SIGLAS = { RX:'Rx', AP:'AP', PA:'PA', TAC:'TAC', PCR:'PCR', UCI:'UCI', UCE:'UCE', ANGIOTC:'AngioTC', HIV:'HIV', VDRL:'VDRL', PT:'PT', PTT:'PTT', TP:'TP', TPT:'TPT', TGO:'TGO', TGP:'TGP', GGT:'GGT', COVID:'COVID', D:'D', FAST:'FAST', DOPPLER:'Doppler', 'Nº':'Nº' };
 const cap = t => { const x = String(t || '').split(' ').map(w => SIGLAS[w] || w.toLowerCase()).join(' '); return x[0] ? x[0].toUpperCase() + x.slice(1) : ''; };
 const persona = t => String(t || '').toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase());
 const aut = id => esc(persona(nombreDe(id)));
@@ -113,7 +113,7 @@ const valsTxt = e => [camposDe(e.descripcion).filter(([k]) => e.valores && e.val
 const RESUMEN = 'RESUMEN DE INGRESO';   // fotos de la hoja con antecedentes, enfermedad actual, etc.
 /* una hoja puede traer varios laboratorios: "HEMATOLOGÍA COMPLETA + GLICEMIA + UREA" */
 const partesFoto = f => f.estudio.split(' + ');
-const catFoto = f => f.estudio === RESUMEN ? RESUMEN : /^(RX|RAYOS)/.test(f.estudio) ? 'RAYOS X' : /^(ECO|TAC|RESON)/.test(f.estudio) ? 'ECOSONOGRAMAS Y TAC' : partesFoto(f).some(x => LABS.includes(x)) || /^(LABORAT|HEMATOL)/.test(f.estudio) ? 'LABORATORIOS' : ESPECIALES.some(z => z.n === f.estudio) ? 'HOJA' : 'OTRAS FOTOS';
+const catFoto = f => f.estudio === RESUMEN ? RESUMEN : /^(RX|RAYOS)/.test(f.estudio) ? 'RAYOS X' : /^(ECO|TAC|RESON)/.test(f.estudio) ? 'ECOSONOGRAMAS Y TAC' : partesFoto(f).some(x => LABS.includes(x) || LABS_ANTES.includes(x)) || /^(LABORAT|HEMATOL)/.test(f.estudio) ? 'LABORATORIOS' : ESPECIALES.some(z => z.n === f.estudio) ? 'HOJA' : 'OTRAS FOTOS';
 const num = s => { const n = parseFloat(String(s).replace(',', '.')); return isNaN(n) ? null : n; };
 /* Cómo se movieron HB y leucocitos entre hematologías (sólo la resta, sin interpretar) */
 function evolucion(pid){

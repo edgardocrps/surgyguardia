@@ -46,18 +46,32 @@ const CAMPOS_LAB = [
   [/^GLICEMIA/, [['GLI','mg/dL']]],
   [/^UREA/, [['UREA','mg/dL']]],
   [/^CREATININA/, [['CREA','mg/dL']]],
+  [/^TP /, [['TP','seg'],['TPT','seg'],['INR','']]],
   [/^PT/, [['PT','seg'],['PTT','seg'],['INR','']]],
   [/^ELECTROL/, [['NA','mEq/L'],['K','mEq/L'],['CL','mEq/L']]],
   [/^BILIRR/, [['BT','mg/dL'],['BD','mg/dL'],['BI','mg/dL']]],
   [/^TRANSAM/, [['TGO','U/L'],['TGP','U/L']]],
   [/^PROTEINAS|^PROTEÍNAS/, [['PROT','g/dL'],['ALB','g/dL'],['GLOB','g/dL']]],
+  [/^PERFIL HEP/, [['TGO','U/L'],['TGP','U/L'],['BT','mg/dL'],['BD','mg/dL'],['BI','mg/dL'],['FA','U/L'],['GGT','U/L']]],
+  [/^TGO/, [['TGO','U/L']]],
+  [/^TGP/, [['TGP','U/L']]],
+  [/^FOSFATASA/, [['FA','U/L']]],
+  [/^GGT/, [['GGT','U/L']]],
+  [/^LIPASA/, [['LIP','U/L']]],
+  [/^AMILASA$/, [['AMI','U/L']]],
+  [/^FERRITINA/, [['FERR','ng/mL']]],
+  [/^D[IÍ]MERO/, [['DD','']]],
+  [/^PROCALC/, [['PCT','ng/mL']]],
   [/^AMILASA/, [['AMI','U/L'],['LIP','U/L']]],
   [/^PCR/, [['PCR','mg/L']]],
   [/^GASES/, [['PH',''],['PCO2','mmHg'],['PO2','mmHg'],['HCO3','mEq/L'],['LAC','mmol/L']]],
 ];
 const camposDe = d => (CAMPOS_LAB.find(([re]) => re.test(d)) || [0, []])[1];
 
-const LABS = ['HEMATOLOGÍA COMPLETA','QUÍMICA SANGUÍNEA','GLICEMIA','UREA','CREATININA','PT / PTT','UROANÁLISIS','ELECTROLITOS','PERFIL HEPÁTICO 1','PERFIL HEPÁTICO 2','BILIRRUBINAS','TRANSAMINASAS','PROTEÍNAS TOTALES Y FRACCIONADAS','AMILASA / LIPASA','PCR','GASES ARTERIALES','TIPIAJE','HIV / VDRL','PRUEBA DE EMBARAZO'];
+/* los que se piden en el hospital, en ese orden */
+const LABS = ['HEMATOLOGÍA COMPLETA','QUÍMICA SANGUÍNEA','GLICEMIA','UREA','CREATININA','HIV / VDRL','TP / TPT','PERFIL HEPÁTICO 1','PERFIL HEPÁTICO 2','TGO','TGP','BILIRRUBINA TOTAL Y FRACCIONADA','FOSFATASA ALCALINA','GGT','LIPASA','AMILASA','PROTEÍNAS TOTALES Y FRACCIONADAS','ELECTROLITOS','UROANÁLISIS','FERRITINA','DÍMERO D','SEROLOGÍA PARA COVID','PROCALCITONINA','PCR','GASES ARTERIALES','TIPIAJE','PRUEBA DE EMBARAZO'];
+/* nombres de versiones anteriores: ya no se ofrecen, pero lo guardado se sigue reconociendo */
+const LABS_ANTES = ['PT / PTT','BILIRRUBINAS','TRANSAMINASAS','AMILASA / LIPASA'];
 /* Imágenes que se ofrecen primero según el paciente. El resto queda detrás de "Otras imágenes" */
 const RX_TRAUMA = ['RX DE CRÁNEO AP Y LATERAL','RX CERVICAL AP Y LATERAL','RX DE TÓRAX PA','RX DE PELVIS CENTRADA EN PUBIS'];
 const IMG_GENERAL = ['RX DE ABDOMEN SIMPLE DE PIE','RX DE TÓRAX PA','TAC DE TÓRAX','TAC DE ABDOMEN'];
@@ -77,8 +91,8 @@ const PAQUETES = {
   apen:{ dx:'ap', n:'Apendicitis', pide:'hematología y uroanálisis', est:[['lab','HEMATOLOGÍA COMPLETA'],['lab','UROANÁLISIS']] },
   reno:{ dx:'ren', n:'Cólico renoureteral', pide:'hematología y uroanálisis', est:[['lab','HEMATOLOGÍA COMPLETA'],['lab','UROANÁLISIS']] },
   bilis:{ dx:'bil', n:'Patología biliar', pide:'laboratorios, perfil hepático 1 y 2 y eco abdominal', est:[...['HEMATOLOGÍA COMPLETA','GLICEMIA','UREA','CREATININA','PERFIL HEPÁTICO 1','PERFIL HEPÁTICO 2'].map(d => ['lab', d]), ['img','ECO ABDOMINAL']] },
-  obstr:{ dx:'obs', n:'Obstrucción intestinal', pide:'laboratorios preoperatorios y Rx de abdomen de pie', est:[...['HEMATOLOGÍA COMPLETA','GLICEMIA','UREA','CREATININA','ELECTROLITOS','HIV / VDRL','PT / PTT','PROTEÍNAS TOTALES Y FRACCIONADAS'].map(d => ['lab', d]), ['img','RX DE ABDOMEN SIMPLE DE PIE']] },
-  vascu:{ dx:'vas', n:'Pie diabético / Arterial', pide:'laboratorios, Rx de pie y pierna y eco Doppler', est:[...['HEMATOLOGÍA COMPLETA','GLICEMIA','UREA','CREATININA','HIV / VDRL','PT / PTT'].map(d => ['lab', d]), ...IMG_PIE.map(d => ['img', d])] },
+  obstr:{ dx:'obs', n:'Obstrucción intestinal', pide:'laboratorios preoperatorios y Rx de abdomen de pie', est:[...['HEMATOLOGÍA COMPLETA','GLICEMIA','UREA','CREATININA','ELECTROLITOS','HIV / VDRL','TP / TPT','PROTEÍNAS TOTALES Y FRACCIONADAS'].map(d => ['lab', d]), ['img','RX DE ABDOMEN SIMPLE DE PIE']] },
+  vascu:{ dx:'vas', n:'Pie diabético / Arterial', pide:'laboratorios, Rx de pie y pierna y eco Doppler', est:[...['HEMATOLOGÍA COMPLETA','GLICEMIA','UREA','CREATININA','HIV / VDRL','TP / TPT'].map(d => ['lab', d]), ...IMG_PIE.map(d => ['img', d])] },
 };
 
 const TIPOS = { lab:'LABORATORIOS', img:'IMÁGENES', val:'VALORACIONES', otro:'OTROS PENDIENTES' };
