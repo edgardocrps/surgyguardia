@@ -47,7 +47,7 @@ const DIAS = ['DOMINGO','LUNES','MARTES','MIÉRCOLES','JUEVES','VIERNES','SÁBAD
 const MESES = ['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SEPTIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE'];
 const valor = id => { const e = document.getElementById(id); return e ? e.value : ''; };
 /* Los catálogos y los datos van en mayúsculas; en la interfaz se muestran como oración */
-const SIGLAS = { RX:'Rx', AP:'AP', PA:'PA', TAC:'TAC', PCR:'PCR', UCI:'UCI', UCE:'UCE', ANGIOTC:'AngioTC', HIV:'HIV', VDRL:'VDRL', PT:'PT', PTT:'PTT', FAST:'FAST', 'Nº':'Nº' };
+const SIGLAS = { RX:'Rx', AP:'AP', PA:'PA', TAC:'TAC', PCR:'PCR', UCI:'UCI', UCE:'UCE', ANGIOTC:'AngioTC', HIV:'HIV', VDRL:'VDRL', PT:'PT', PTT:'PTT', FAST:'FAST', DOPPLER:'Doppler', 'Nº':'Nº' };
 const cap = t => { const x = String(t || '').split(' ').map(w => SIGLAS[w] || w.toLowerCase()).join(' '); return x[0] ? x[0].toUpperCase() + x.slice(1) : ''; };
 const persona = t => String(t || '').toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase());
 const aut = id => esc(persona(nombreDe(id)));
@@ -294,8 +294,8 @@ const vHistorial = () => { const l = actGuardia(); return l.length ? `<section c
 function nuevoForm(area){ S.otrasRx = false; return { nombre:'', edad:'', sexo:'', cedula:'', telefono:'', diagnostico:'', antecedentes:'', area:area || '', cama:'', prioridad:'estable', trauma:false, apen:false, ctrl:LS.get('sg_ctrl', ''), sit:'activo', notaRep:'', plan:[], origen:'nuevo', ingreso:paraInput(Date.now()), est:{} }; }
 /* Un toque = pendiente, dos = ya lo trae, tres = quitar */
 const chipsEst = (tipo, op, est) => `<div class="chips normal">${op.concat(Object.keys(est).filter(k => est[k].tipo === tipo && !op.includes(k))).map(d => `<button class="chip ${est[d] ? est[d].estado : ''}" data-a="ciclo" data-t="${tipo}" data-d="${esc(d)}">${est[d] && est[d].estado === 'listo' ? ic('ok') : ''}${esc(cap(d.replace(/^VALORACIÓN POR /, '')))}</button>`).join('')}</div>`;
-/* imágenes: primero los rayos X que le tocan a este paciente */
-const chipsImg = (est, dx, trauma, ya) => { const rx = rxDe(dx, trauma), op = (S.otrasRx ? rx.concat(RX_TODAS.filter(d => !rx.includes(d))) : rx).concat(OTRAS_IMGS).filter(d => !ya || !ya.has(d)); return chipsEst('img', op, est).replace(/<\/div>$/, S.otrasRx ? '</div>' : `<button class="chip mas" data-a="otrasRx">${ic('mas')}Otras Rx</button></div>`); };
+/* imágenes: primero las que le tocan a este paciente */
+const chipsImg = (est, dx, trauma, ya) => { const im = imgsDe(dx, trauma), op = (S.otrasRx ? im.concat(IMGS.filter(d => !im.includes(d))) : im).filter(d => !ya || !ya.has(d)); return chipsEst('img', op, est).replace(/<\/div>$/, S.otrasRx ? '</div>' : `<button class="chip mas" data-a="otrasRx">${ic('mas')}Otras</button></div>`); };
 const inputsVal = (d, v, pre) => { const c = camposDe(d); return c.length ? `<div class="valg">${c.map(([k, u]) => `<label>${k}${u ? ` <span style="font-weight:400" class="min">${u}</span>` : ''}<input class="i" inputmode="decimal" data-val="${esc(pre)}" data-k="${k}" value="${esc(v && v[k] || '')}"></label>`).join('')}</div>` : ''; };
 function bloqueEst(est, tipos = ['lab','img','val']){
   const listos = Object.entries(est).filter(([, e]) => e.estado === 'listo' && e.tipo === 'lab');
@@ -306,7 +306,7 @@ function bloqueEst(est, tipos = ['lab','img','val']){
 function paquete(k){
   const f = S.f, q = PAQUETES[k]; f[k] = !f[k]; f.toco = true;
   if (f[k]){ q.est.forEach(([t, d]) => { if (!f.est[d]) f.est[d] = { tipo:t, estado:'pendiente' }; }); if (k === 'trauma' && f.prioridad === 'estable') f.prioridad = 'vigilar'; toast(`Pedido: ${q.pide}`); }
-  else q.est.forEach(([, d]) => { if (f.est[d] && f.est[d].estado === 'pendiente') delete f.est[d]; });
+  else { const sigue = Object.keys(PAQUETES).filter(x => f[x]).flatMap(x => PAQUETES[x].est.map(e => e[1])); q.est.forEach(([, d]) => { if (f.est[d] && f.est[d].estado === 'pendiente' && !sigue.includes(d)) delete f.est[d]; }); }   // lo que también pide otro diagnóstico se queda
   f.dxAb = { ...f.dxAb, [q.dx]:f[k] }; dxCambiar(s => { if (dxTiene(s, q.dx) !== f[k]) dxPrender(s, q.dx, f[k]); }); repForm();
 }
 function vForm(){
@@ -496,9 +496,9 @@ const recTxt = i => i.rec ? 'Recortada. Revisa que se vea la placa completa.' : 
 function pintarRec(n){ const i = S.up && S.up.items[n], e = $(`[data-rec="${n}"]`); if (!e) return; e.innerHTML = recHTML(i, n); $(`[data-rect="${n}"]`).textContent = recTxt(i); i.visto = true; }
 function hojaSubir(){
   const u = S.up, p = DB.get('pacientes', u.pid), pe = [...new Set(pends(p.id).filter(e => e.tipo !== 'otro').map(e => e.descripcion))], fuera = l => l.filter(d => !pe.includes(d));
-  const grupo = (t, l, s) => l.length ? `<optgroup label="${t}">${l.map(d => `<option value="${esc(d)}" ${d === s ? 'selected' : ''}>${esc(cap(d))}</option>`).join('')}</optgroup>` : '', otras = [hojaDe(p) || RESUMEN, 'VALORACIÓN','INFORME'].filter(Boolean), rx0 = rxDe(p.diagnostico, p.trauma), rx = rx0.concat(RX_TODAS.filter(d => !rx0.includes(d))), todas = pe.concat(IMGS, LABS, ['LABORATORIOS'], otras);
+  const grupo = (t, l, s) => l.length ? `<optgroup label="${t}">${l.map(d => `<option value="${esc(d)}" ${d === s ? 'selected' : ''}>${esc(cap(d))}</option>`).join('')}</optgroup>` : '', otras = [hojaDe(p) || RESUMEN, 'VALORACIÓN','INFORME'].filter(Boolean), im = imgsDe(p.diagnostico, p.trauma), todas = pe.concat(IMGS, LABS, ['LABORATORIOS'], otras);
   hoja(`<h3>${pl(u.items.length, 'foto')} de ${esc(p.nombre)}</h3><p class="gris">Al pie de cada foto saldrá <b>${esc(rotuloDe({ estudio:'', fecha:u.fecha }, p)[0])}</b>, el estudio y la fecha.</p>
-    ${u.items.map((i, n) => { if (i.estudio && !todas.includes(i.estudio)) i.otro = true; i.visto = true; return `<div class="up"><div class="rec" data-rec="${n}">${recHTML(i, n)}</div><div><select class="i" data-up="${n}" aria-label="¿Qué estudio es?"><option value="">¿Qué estudio es?</option>${grupo('Pendientes', pe, i.estudio)}${grupo('Rayos X', fuera(rx), i.estudio)}${grupo('Ecos y tomografías', fuera(OTRAS_IMGS), i.estudio)}${grupo('Laboratorios', ['LABORATORIOS'].concat(fuera(LABS)), i.estudio)}${grupo('Otras', otras, i.estudio)}<option value="*" ${i.otro ? 'selected' : ''}>Otro (escribir)</option></select>${i.otro ? `<input class="i" style="margin-top:6px" data-upo="${n}" placeholder="Ej: Rx de fémur derecho" value="${esc(i.estudio)}">` : ''}<p class="chico gris" data-rect="${n}">${recTxt(i)}</p></div></div>`; }).join('')}
+    ${u.items.map((i, n) => { if (i.estudio && !todas.includes(i.estudio)) i.otro = true; i.visto = true; return `<div class="up"><div class="rec" data-rec="${n}">${recHTML(i, n)}</div><div><select class="i" data-up="${n}" aria-label="¿Qué estudio es?"><option value="">¿Qué estudio es?</option>${grupo('Pendientes', pe, i.estudio)}${grupo('Imágenes', fuera(im), i.estudio)}${grupo('Otras imágenes', fuera(IMGS.filter(d => !im.includes(d))), i.estudio)}${grupo('Laboratorios', ['LABORATORIOS'].concat(fuera(LABS)), i.estudio)}${grupo('Otras', otras, i.estudio)}<option value="*" ${i.otro ? 'selected' : ''}>Otro (escribir)</option></select>${i.otro ? `<input class="i" style="margin-top:6px" data-upo="${n}" placeholder="Ej: Rx de fémur derecho" value="${esc(i.estudio)}">` : ''}<p class="chico gris" data-rect="${n}">${recTxt(i)}</p></div></div>`; }).join('')}
     <label class="f" for="up-f">Fecha en que se hizo</label><input class="i" id="up-f" type="date" max="${hoyISO()}" value="${u.fecha}"><button class="btn am" data-a="subir">Subir ${u.items.length > 1 ? 'fotos' : 'foto'}</button>`);
 }
 async function subirFotos(){

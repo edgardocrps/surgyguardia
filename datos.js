@@ -15,8 +15,11 @@ const AREAS = [
   { id:'uci',        n:'UCI',                       c:'UCI',             camas:0,  w:2, x:1 },
   { id:'quirofano',  n:'QUIRÓFANO',                 c:'QUIRÓFANO',       camas:0,  w:2, x:1 },
   { id:'parto',      n:'SALA DE PARTO',             c:'SALA DE PARTO',   camas:0,  w:2, x:1 },
-  { id:'piso5',      n:'5TO PISO',                  c:'5TO PISO',        camas:0,  w:2, x:1 },
-  { id:'piso6',      n:'6TO PISO',                  c:'6TO PISO',        camas:0,  w:2, x:1 },
+  { id:'piso3',      n:'3ER PISO, GINECOLOGÍA',     c:'3ER PISO',        camas:0,  w:2, x:1 },
+  { id:'piso4',      n:'4TO PISO, PEDIATRÍA',       c:'4TO PISO',        camas:0,  w:2, x:1 },
+  { id:'piso5',      n:'5TO PISO, CIRUGÍA',         c:'5TO PISO',        camas:0,  w:2, x:1 },
+  { id:'piso6',      n:'6TO PISO, MEDICINA INTERNA', c:'6TO PISO',        camas:0,  w:2, x:1 },
+  { id:'psiq',       n:'PSIQUIATRÍA',               c:'PSIQUIATRÍA',     camas:0,  w:2, x:1 },
 ];
 /* Pacientes de otros servicios. No cuentan en las salas ni en el total de la emergencia.
    Se guardan como los demás: "cama" lleva el servicio e "historia lista" significa respondida / hecha */
@@ -46,21 +49,22 @@ const CAMPOS_LAB = [
   [/^ELECTROL/, [['NA','mEq/L'],['K','mEq/L'],['CL','mEq/L']]],
   [/^BILIRR/, [['BT','mg/dL'],['BD','mg/dL'],['BI','mg/dL']]],
   [/^TRANSAM/, [['TGO','U/L'],['TGP','U/L']]],
+  [/^PROTEINAS|^PROTEÍNAS/, [['PROT','g/dL'],['ALB','g/dL'],['GLOB','g/dL']]],
   [/^AMILASA/, [['AMI','U/L'],['LIP','U/L']]],
   [/^PCR/, [['PCR','mg/L']]],
   [/^GASES/, [['PH',''],['PCO2','mmHg'],['PO2','mmHg'],['HCO3','mEq/L'],['LAC','mmol/L']]],
 ];
 const camposDe = d => (CAMPOS_LAB.find(([re]) => re.test(d)) || [0, []])[1];
 
-const LABS = ['HEMATOLOGÍA COMPLETA','GLICEMIA','UREA','CREATININA','PT / PTT','UROANÁLISIS','ELECTROLITOS','BILIRRUBINAS','TRANSAMINASAS','AMILASA / LIPASA','PCR','GASES ARTERIALES','TIPIAJE','HIV / VDRL','PRUEBA DE EMBARAZO'];
-/* Rayos X que se ofrecen según el paciente. El resto queda detrás de "Otras Rx" */
+const LABS = ['HEMATOLOGÍA COMPLETA','GLICEMIA','UREA','CREATININA','PT / PTT','UROANÁLISIS','ELECTROLITOS','PERFIL HEPÁTICO 1','PERFIL HEPÁTICO 2','BILIRRUBINAS','TRANSAMINASAS','PROTEÍNAS TOTALES Y FRACCIONADAS','AMILASA / LIPASA','PCR','GASES ARTERIALES','TIPIAJE','HIV / VDRL','PRUEBA DE EMBARAZO'];
+/* Imágenes que se ofrecen primero según el paciente. El resto queda detrás de "Otras imágenes" */
 const RX_TRAUMA = ['RX DE CRÁNEO AP Y LATERAL','RX CERVICAL AP Y LATERAL','RX DE TÓRAX PA','RX DE PELVIS CENTRADA EN PUBIS'];
-const RX_GENERAL = ['RX DE ABDOMEN SIMPLE DE PIE'];
-const RX_PIE = ['RX DE PIE AP Y LATERAL','RX DE PIERNA AP Y LATERAL'];
-const RX_TODAS = [...RX_TRAUMA, ...RX_GENERAL, ...RX_PIE, 'RX DE EXTREMIDADES'];
-const rxDe = (dx, trauma) => { const d = norm(dx); return trauma || /POLITRAUMA/.test(d) ? RX_TRAUMA : /PIE DIABET|ARTERIAL PERIF|ARTERIOPATIA PERIF|\bEAP\b/.test(d) ? RX_PIE : RX_GENERAL; };
-const OTRAS_IMGS = ['ECO ABDOMINAL','ECO FAST','TAC DE CRÁNEO','TAC DE TÓRAX','TAC DE ABDOMEN'];
-const IMGS = RX_TODAS.concat(OTRAS_IMGS);
+const IMG_GENERAL = ['RX DE ABDOMEN SIMPLE DE PIE','RX DE TÓRAX PA','TAC DE TÓRAX','TAC DE ABDOMEN'];
+const IMG_TRAUMA = [...RX_TRAUMA, 'ECO FAST','TAC DE CRÁNEO','TAC DE TÓRAX','TAC DE ABDOMEN'];
+const IMG_PIE = ['RX DE PIE AP Y LATERAL','RX DE PIERNA AP Y LATERAL','ECO DOPPLER'];
+const IMG_BILIAR = ['ECO ABDOMINAL', ...IMG_GENERAL];
+const IMGS = [...new Set([...IMG_GENERAL, 'ECO ABDOMINAL','ECO DOPPLER','ECO FAST', ...IMG_TRAUMA, ...IMG_PIE, 'RX DE EXTREMIDADES'])];
+const imgsDe = (dx, trauma) => { const d = norm(dx); return trauma || /POLITRAUMA/.test(d) ? IMG_TRAUMA : /PIE DIABET|ARTERIAL PERIF|ARTERIOPATIA PERIF|\bEAP\b/.test(d) ? IMG_PIE : /BILIAR|COLECIST|COLEDOC|COLANGIT|PANCREATIT|ICTERIC/.test(d) ? IMG_BILIAR : IMG_GENERAL; };
 const VALS = ['TRAUMATOLOGÍA','NEUROCIRUGÍA','UROLOGÍA','MEDICINA INTERNA','GINECOLOGÍA','CARDIOLOGÍA','ANESTESIOLOGÍA'].map(x => 'VALORACIÓN POR ' + x);
 
 /* Lo que se le pide a todo politraumatizado al llegar (se puede quitar o agregar en el momento) */
@@ -70,6 +74,9 @@ const TRAUMA = [['lab', HC1], ['lab', HC2], ...RX_TRAUMA.map(d => ['img', d])];
 const PAQUETES = {
   trauma:{ dx:'pol', n:'Politraumatizado', pide:'2 hematologías y Rx', est:TRAUMA },
   apen:{ dx:'ap', n:'Apendicitis', pide:'hematología y uroanálisis', est:[['lab','HEMATOLOGÍA COMPLETA'],['lab','UROANÁLISIS']] },
+  reno:{ dx:'ren', n:'Cólico renoureteral', pide:'hematología y uroanálisis', est:[['lab','HEMATOLOGÍA COMPLETA'],['lab','UROANÁLISIS']] },
+  bilis:{ dx:'bil', n:'Patología biliar', pide:'laboratorios, perfil hepático 1 y 2 y eco abdominal', est:[...['HEMATOLOGÍA COMPLETA','GLICEMIA','UREA','CREATININA','PERFIL HEPÁTICO 1','PERFIL HEPÁTICO 2'].map(d => ['lab', d]), ['img','ECO ABDOMINAL']] },
+  obstr:{ dx:'obs', n:'Obstrucción intestinal', pide:'laboratorios preoperatorios y Rx de abdomen de pie', est:[...['HEMATOLOGÍA COMPLETA','GLICEMIA','UREA','CREATININA','HIV / VDRL','PT / PTT','PROTEÍNAS TOTALES Y FRACCIONADAS'].map(d => ['lab', d]), ['img','RX DE ABDOMEN SIMPLE DE PIE']] },
 };
 
 const TIPOS = { lab:'LABORATORIOS', img:'IMÁGENES', val:'VALORACIONES', otro:'OTROS PENDIENTES' };
@@ -87,5 +94,5 @@ const apDe = p => p.estado === 'otro' ? Object.keys(DEST_AP).find(k => DEST_AP[k
 const ANIOS = ['R1','R2','R3','R4','ADJUNTO'];
 
 /* Cada sala tiene su color y su ícono, como la señalización del hospital: el color acompaña al paciente en toda la app */
-const SENAL = { tratamiento:['#2456E6','jeringa'], shock:['#CC1F68','pulso'], obsh:['#0B7285','mars'], obsm:['#7C3AC9','venus'], aislamiento:['#8A5420','escudo'], obsq:['#3A4592','tijera'], pab1:['#46536B','sirena'], pab2:['#46536B','ambulancia'], triaje:['#5E6677','esteto'], uce:['#5E6677','pulso'], recuperacion:['#5E6677','reloj'], uci:['#5E6677','pulso'], quirofano:['#5E6677','tijera'], parto:['#5E6677','venus'], piso5:['#5E6677','salas'], piso6:['#5E6677','salas'] };
+const SENAL = { tratamiento:['#2456E6','jeringa'], shock:['#CC1F68','pulso'], obsh:['#0B7285','mars'], obsm:['#7C3AC9','venus'], aislamiento:['#8A5420','escudo'], obsq:['#3A4592','tijera'], pab1:['#46536B','sirena'], pab2:['#46536B','ambulancia'], triaje:['#5E6677','esteto'], uce:['#5E6677','pulso'], recuperacion:['#5E6677','reloj'], uci:['#5E6677','pulso'], quirofano:['#5E6677','tijera'], parto:['#5E6677','venus'], piso5:['#5E6677','salas'], piso6:['#5E6677','salas'], piso3:['#5E6677','venus'], piso4:['#5E6677','salas'], psiq:['#5E6677','salas'] };
 AREAS.forEach(a => { [a.col, a.ic] = SENAL[a.id]; });

@@ -23,7 +23,7 @@ const HER_LOC = ['M1','M2','M3','M4','M5','L1','L2','L3','L4'], HER_W = ['W1','W
 const DM_CTL = ['COMPENSADA','DESCOMPENSADA EN HIPERGLICEMIA','DESCOMPENSADA EN HIPOGLICEMIA'];
 /* [clave, nombre del botón] */
 const DX_MODS = [['ap','Apendicitis'],['bil','Patología biliar'],['pol','Politraumatizado'],['obs','Obstrucción intestinal'],['ren','Cólico renoureteral'],['vas','Pie diabético / Arterial'],['her','Hernias'],['inf','Infecciones y abscesos'],['ano','Patología anal'],['mam','Mama'],['ant','Antecedentes']];
-const DX_PAQ = { ap:'apen', pol:'trauma' };
+const DX_PAQ = { ap:'apen', pol:'trauma', bil:'bilis', obs:'obstr', ren:'reno' };
 
 /* ---------- texto <-> renglones con nivel: 0 = 1., 1 = 2.1., 2 = 2.1.1. ("-X" y "--X" también sirven, como en SurgyDocs) ---------- */
 const dxLimpio = t => U(t).replace(/[\s.,;]+$/, '');

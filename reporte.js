@@ -24,7 +24,7 @@ const notasRep = p => DB.de('notas', p.id).filter(esNotaRep).sort((a, b) => a.cr
 const R = {
   ANIO:{ R1:'Residente de 1er año de Cirugía General', R2:'Residente de 2do año de Cirugía General', R3:'Residente de 3er año de Cirugía General', R4:'Residente de 4to año de Cirugía General', ADJUNTO:'Adjunto de Cirugía General' },
   /* mismo orden del reporte del servicio */
-  ORDEN:['obsh','obsm','aislamiento','shock','pab1','pab2','tratamiento','uce','obsq','recuperacion','uci','quirofano','parto','piso5','piso6','triaje'],
+  ORDEN:['obsh','obsm','aislamiento','shock','pab1','pab2','tratamiento','uce','obsq','recuperacion','uci','quirofano','parto','piso3','piso4','piso5','piso6','psiq','triaje'],
   /* dos reportes: el de la entrega (en la mañana, con los dos grupos) y el de la tarde o noche (un solo grupo) */
   TIPOS:{ entrega:'Entrega de guardia', tarde:'Tarde o noche' },
   tipo:() => S.rep && S.rep.tipo || (h => h >= 5 && h < 12 ? 'entrega' : 'tarde')(new Date().getHours()),
@@ -69,7 +69,7 @@ const R = {
   texto(){
     const o = { ...R.prefs(), ...R.grupos() }, dos = R.tipo() === 'entrega', ps = pacs().slice().sort(orden), en = ps.filter(enCama), ap = k => ps.filter(p => apDe(p) === k), limpia = t => String(t || '').split('\n').map(x => x.trim()).filter(x => x && !/:$/.test(x)).join('\n');
     const sec = (t, l, plan) => l.length || o.vacias ? `*${t}:*${l.length ? '\n\n' + l.map((p, i) => R.pac(p, i + 1, plan)).join('\n\n') : ''}` : '';
-    let n = 0; const salas = R.ORDEN.map(areaDe).map(z => { const l = en.filter(p => p.area === z.id); return l.length || (o.vacias && z.id !== 'triaje') ? `*${z.n.replace('OBSERVACIÓN DE ', 'OBSERVACIÓN ')}:*${l.length ? '\n\n' + l.map(p => R.pac(p, ++n, true)).join('\n\n') : ''}` : ''; });
+    let n = 0; const salas = R.ORDEN.map(areaDe).map(z => { const l = en.filter(p => p.area === z.id); return l.length || (o.vacias && !['triaje','piso3','piso4','psiq'].includes(z.id)) ? `*${z.n.replace('OBSERVACIÓN DE ', 'OBSERVACIÓN ').replace(/( PISO), .*/, '$1')}:*${l.length ? '\n\n' + l.map(p => R.pac(p, ++n, true)).join('\n\n') : ''}` : ''; });
     const corta = (t, k) => { const l = especiales(k); return l.length || o.vacias ? `*${t}:*${l.length ? '\n' + l.map((p, i) => `${i + 1}. ${R.quien(p)}${p.cama ? ` (${oracion(p.cama)})` : ''}`).join('\n') : ''}` : ''; };
     const ahora = new Date();
     return ['*HOSPITAL UNIVERSITARIO DR. ALFREDO VAN GRIEKEN*\n' + `*FECHA:* ${fmtF(isoLocal(ahora))}${o.hora ? `\n*HORA:* ${fmtHora(ahora)}` : ''}`,
